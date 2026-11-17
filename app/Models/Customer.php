@@ -43,6 +43,11 @@ class Customer extends Model
         return $this->hasMany(Cheque::class);
     }
 
+    public function smsLogs(): HasMany
+    {
+        return $this->hasMany(SmsLog::class);
+    }
+
     public function getTotalPaidAttribute(): float
     {
         return $this->payments()->sum('amount');

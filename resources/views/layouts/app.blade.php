@@ -18,9 +18,6 @@
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    <!-- FullCalendar -->
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
-
     <!-- Select2 & Select2 Bootstrap 5 Theme -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
@@ -2041,6 +2038,45 @@
             <h6 class="page-title text-truncate mb-0" style="max-width: clamp(140px, 40vw, 360px);">@yield('page-title', 'Dashboard')</h6>
         </div>
         <div class="topbar-right">
+            <!-- SMS Quota Counter (Navbar Widget) -->
+            @php
+                $smsQuotaNav = \App\Models\SmsQuota::getCurrentQuota();
+                $smsLimitNav = $smsQuotaNav ? $smsQuotaNav->monthly_limit : 2000;
+                $smsUsedNav = $smsQuotaNav ? $smsQuotaNav->current_qty : 0;
+                $smsRemainingNav = max(0, $smsLimitNav - $smsUsedNav);
+                $isQuotaExceededNav = ($smsQuotaNav && ($smsQuotaNav->status === 'deactive' || $smsRemainingNav <= 0));
+            @endphp
+            <div class="d-none d-sm-flex align-items-center">
+                <a href="{{ route('sms-logs.index') }}" 
+                   class="text-decoration-none d-flex align-items-center gap-2 px-2.5 py-1 rounded-3"
+                   style="background: {{ $isQuotaExceededNav ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.08)' }}; border: 1px solid {{ $isQuotaExceededNav ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255, 255, 255, 0.14)' }};"
+                   title="SMS Quota: Limit: {{ number_format($smsLimitNav) }} | Used: {{ number_format($smsUsedNav) }} | Remaining: {{ number_format($smsRemainingNav) }} (Click to view logs)">
+                    <span class="d-flex align-items-center justify-content-center rounded-circle {{ $isQuotaExceededNav ? 'bg-danger text-white' : 'bg-success text-white' }}" style="width: 22px; height: 22px; font-size: 11px;">
+                        <i class="bi {{ $isQuotaExceededNav ? 'bi-exclamation-triangle-fill' : 'bi-chat-dots-fill' }}"></i>
+                    </span>
+                    <div class="d-flex flex-column text-start" style="line-height: 1.15;">
+                        <div class="d-flex align-items-center gap-1" style="font-size: 11px;">
+                            <span class="text-white-50">SMS:</span>
+                            <span class="fw-bold {{ $isQuotaExceededNav ? 'text-danger' : 'text-white' }}">{{ number_format($smsUsedNav) }}</span>
+                            <span class="text-white-50">/</span>
+                            <span class="text-white-50">{{ number_format($smsLimitNav) }}</span>
+                        </div>
+                        <div style="font-size: 10px;">
+                            <span class="fw-semibold" style="color: {{ $isQuotaExceededNav ? '#f87171' : '#86efac' }} !important;">
+                                {{ number_format($smsRemainingNav) }} Left
+                            </span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <!-- Mobile SMS Quota Icon Button -->
+            <a href="{{ route('sms-logs.index') }}" class="topbar-btn d-sm-none position-relative {{ $isQuotaExceededNav ? 'text-danger' : 'text-white' }}" title="SMS Left: {{ number_format($smsRemainingNav) }} / {{ number_format($smsLimitNav) }}">
+                <i class="bi bi-chat-dots-fill"></i>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill {{ $isQuotaExceededNav ? 'bg-danger' : 'bg-success' }}" style="font-size: 9px; padding: 2px 4px;">
+                    {{ number_format($smsRemainingNav) }}
+                </span>
+            </a>
+
             <!-- Notifications -->
             <a href="{{ route('notifications.index') }}" class="topbar-btn" title="Notifications">
                 <i class="bi bi-bell-fill"></i>

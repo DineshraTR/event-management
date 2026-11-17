@@ -23,7 +23,10 @@ class PaymentController extends Controller
     public function create(Request $request)
     {
         $customers = Customer::where('is_active', true)->orderBy('name')->get();
-        $orders = Order::with(['customer', 'event', 'payments'])->latest()->get();
+        $orders = Order::with(['customer', 'event', 'payments'])
+            ->where('balance', '>', 0)
+            ->latest()
+            ->get();
         $banks = Bank::where('is_active', true)->orderBy('bank_name')->get();
         $selectedOrder = null;
         $selectedCustomer = null;
@@ -31,6 +34,9 @@ class PaymentController extends Controller
         if ($request->order_id) {
             $selectedOrder = Order::with(['customer', 'event', 'payments'])->find($request->order_id);
             $selectedCustomer = $selectedOrder?->customer;
+            if ($selectedOrder && !$orders->contains('id', $selectedOrder->id)) {
+                $orders->push($selectedOrder);
+            }
         }
 
         $today = Carbon::today()->format('Y-m-d');

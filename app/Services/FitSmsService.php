@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SmsLog;
+use App\Models\SmsQuota;
 use App\Models\Quotation;
 use App\Models\Order;
 use App\Models\Payment;
@@ -53,7 +54,23 @@ class FitSmsService
     }
 
     /**
+     * Calculate SMS units based on character length.
+     * 1 SMS = up to 125 characters (spaces, symbols, punctuation included).
+     * Any character above 125 triggers the next SMS unit (e.g. 126 chars = 2 SMS).
+     */
+    public static function calculateSmsUnits(string $message): int
+    {
+        $length = mb_strlen($message, 'UTF-8');
+        if ($length <= 0) {
+            return 1;
+        }
+
+        return (int) ceil($length / 125);
+    }
+
+    /**
      * Send an SMS using Fit SMS Gateway and record the transaction in the database.
+     * Enforces monthly quota limits and auto-deactivates when limit is reached.
      */
     public static function send(
         string $rawPhone,
@@ -72,6 +89,48 @@ class FitSmsService
         // Convert any HTML line breaks <br>, <br/>, <br /> into real SMS newlines (\n)
         $message = str_ireplace(['<br />', '<br/>', '<br>'], "\n", $message);
 
+        // Calculate consumed SMS units based on 125 characters per SMS
+        $smsUnits = self::calculateSmsUnits($message);
+
+        // Check SMS Quota limits
+        $quota = SmsQuota::getCurrentQuota();
+        $isQuotaExceeded = false;
+        $quotaErrorMsg = null;
+
+        if ($quota->status === 'deactive' || $quota->current_qty >= $quota->monthly_limit) {
+            $isQuotaExceeded = true;
+            if ($quota->status !== 'deactive') {
+                $quota->update(['status' => 'deactive']);
+            }
+            $quotaErrorMsg = "SMS Quota Exceeded. Monthly limit reached ({$quota->current_qty}/{$quota->monthly_limit}). SMS sending is deactivated.";
+        } elseif (($quota->current_qty + $smsUnits) > $quota->monthly_limit) {
+            $isQuotaExceeded = true;
+            $quota->update(['status' => 'deactive']);
+            $quotaErrorMsg = "SMS Quota Exceeded. Message length requires {$smsUnits} SMS, which exceeds remaining monthly limit ({$quota->remaining}/{$quota->monthly_limit}). SMS sending is deactivated.";
+        }
+
+        // If quota is blocked/deactivated, log the failed attempt without calling Fit SMS API
+        if ($isQuotaExceeded) {
+            $log = SmsLog::create([
+                'recipient' => $formattedPhone ?: ($rawPhone ?: 'NO_PHONE'),
+                'customer_id' => $customerId,
+                'type' => $type,
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'sender_id' => $senderId,
+                'message' => $message,
+                'sms_count' => $smsUnits,
+                'status' => 'failed',
+                'response_code' => 429,
+                'response_body' => null,
+                'error_message' => $quotaErrorMsg,
+                'sent_at' => null,
+            ]);
+
+            Log::warning("FitSMS delivery blocked due to quota: {$quotaErrorMsg} for recipient '{$rawPhone}'");
+            return $log;
+        }
+
         // If phone number is invalid
         if (!$formattedPhone) {
             $log = SmsLog::create([
@@ -82,6 +141,7 @@ class FitSmsService
                 'reference_id' => $referenceId,
                 'sender_id' => $senderId,
                 'message' => $message,
+                'sms_count' => $smsUnits,
                 'status' => 'failed',
                 'response_code' => 400,
                 'response_body' => null,
@@ -102,6 +162,7 @@ class FitSmsService
             'reference_id' => $referenceId,
             'sender_id' => $senderId,
             'message' => $message,
+            'sms_count' => $smsUnits,
             'status' => 'pending',
             'sent_at' => null,
         ]);
@@ -137,14 +198,24 @@ class FitSmsService
                     'sent_at' => now(),
                 ]);
 
+                // Increment consumed SMS quota units in database
+                $quota->increment('current_qty', $smsUnits);
+                $quota->refresh();
+
+                // If monthly limit is reached, automatically de-activate quota
+                if ($quota->current_qty >= $quota->monthly_limit) {
+                    $quota->update(['status' => 'deactive']);
+                    Log::warning("FitSMS monthly quota reached ({$quota->current_qty}/{$quota->monthly_limit}). Status automatically changed to deactive.");
+                }
+
                 \App\Services\AuditLogger::log(
                     'sms_sent',
                     'SMS',
                     "SMS to {$formattedPhone}",
-                    "Sent {$type} SMS to {$formattedPhone} via sender ID '{$senderId}'",
+                    "Sent {$type} SMS ({$smsUnits} units) to {$formattedPhone}",
                     $log->id,
                     null,
-                    ['recipient' => $formattedPhone, 'message' => $message, 'status' => 'sent']
+                    ['recipient' => $formattedPhone, 'message' => $message, 'status' => 'sent', 'sms_count' => $smsUnits]
                 );
             } else {
                 $errMsg = $json['message'] ?? $json['error'] ?? "Gateway returned HTTP status {$statusCode}";
@@ -188,11 +259,11 @@ class FitSmsService
         $validUntil = $quotation->valid_until ? $quotation->valid_until->format('d M Y') : '14 days';
 
         $message = "Dear {$custName},\n"
-            . "Your Quotation #{$quotation->quotation_no} for '{$eventName}' is ready.\n"
+            . "Quotation Number: {$quotation->quotation_no}\n"
             . "Total: Rs. {$totalFormatted}.\n"
-            . "Valid until: {$validUntil}.\n"
-            . "Thank you for choosing CEYLON WEDS!\n"
-            . "Hotline: 0777524937";
+            . "Valid: {$validUntil}.\n"
+            . "CEYLON WEDS!\n"
+            . "0777524937";
 
         return self::send(
             $phone,
@@ -223,12 +294,12 @@ class FitSmsService
         $balanceFormatted = number_format((float)$order->balance, 2);
 
         $message = "Dear {$custName},\n"
-            . "Your Order #{$order->order_no} ({$eventName}) is confirmed.\n"
+            . "Order Number: {$order->order_no}\n"
             . "Total: Rs. {$totalFormatted}.\n"
             . "Paid: Rs. {$paidFormatted}.\n"
-            . "Balance Due: Rs. {$balanceFormatted}.\n"
-            . "Thank you for trusting CEYLON WEDS!\n"
-            . "Hotline: 0777524937";
+            . "Balance: Rs. {$balanceFormatted}.\n"
+            . "CEYLON WEDS!\n"
+            . "0777524937";
 
         return self::send(
             $phone,
@@ -261,10 +332,11 @@ class FitSmsService
         $methodFormatted = ucfirst(str_replace('_', ' ', $payment->payment_method ?? 'cash'));
 
         $message = "Dear {$custName},\n"
-            . "Payment of Rs. {$paidAmountFormatted} received via {$methodFormatted} for Order #{$orderNo} (Receipt #{$payment->payment_no}).\n"
-            . "Balance Due: Rs. {$remainingBalanceFormatted}.\n"
-            . "Thank you - CEYLON WEDS!\n"
-            . "Hotline: 0777524937";
+            . "Receipt Number: #{$payment->payment_no}.\n"
+            . "Paid Amount: Rs. {$paidAmountFormatted}.\n"
+            . "Balance: Rs. {$remainingBalanceFormatted}.\n"
+            . "CEYLON WEDS!\n"
+            . "0777524937";
 
         return self::send(
             $phone,

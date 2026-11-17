@@ -45,8 +45,9 @@ class SmsLogController extends Controller
 
         $logs = $query->latest('created_at')->paginate(25)->withQueryString();
         $customers = Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'phone']);
+        $quota = \App\Models\SmsQuota::getCurrentQuota();
 
-        return view('sms_logs.index', compact('logs', 'stats', 'customers'));
+        return view('sms_logs.index', compact('logs', 'stats', 'customers', 'quota'));
     }
 
     public function resend(SmsLog $smsLog)

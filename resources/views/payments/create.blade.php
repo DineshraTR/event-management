@@ -172,6 +172,7 @@
                                 <select name="order_id" id="paymentOrderId" class="form-select searchable-select" required>
                                     <option value="">-- Select Order --</option>
                                     @foreach($orders as $ord)
+                                        @if($ord->balance > 0 || (isset($selectedOrder) && $selectedOrder->id == $ord->id))
                                         <option value="{{ $ord->id }}" 
                                                 data-customer-id="{{ $ord->customer_id }}"
                                                 data-order-no="{{ $ord->order_no }}"
@@ -182,10 +183,11 @@
                                                 {{ (old('order_id', $selectedOrder?->id) == $ord->id) ? 'selected' : '' }}>
                                             {{ $ord->order_no }} &bull; {{ $ord->customer?->name }} (Bal: Rs. {{ number_format($ord->balance, 2) }})
                                         </option>
+                                        @endif
                                     @endforeach
                                 </select>
                                 <small class="text-muted d-block mt-1" style="font-size: 11px;" id="orderFilterNote">
-                                    <i class="bi bi-info-circle me-1"></i> Choose customer's pending order.
+                                    <i class="bi bi-info-circle me-1"></i> Choose customer's order with outstanding balance.
                                 </small>
                             </div>
                         </div>
@@ -407,9 +409,10 @@
 
 @section('scripts')
 <script>
-    // All Orders dataset for accurate customer filtering
+    // All Orders dataset with outstanding balance for accurate customer filtering
     const allOrders = [
         @foreach($orders as $ord)
+        @if($ord->balance > 0 || (isset($selectedOrder) && $selectedOrder->id == $ord->id))
         {
             id: "{{ $ord->id }}",
             customerId: "{{ $ord->customer_id }}",
@@ -420,12 +423,13 @@
             paid: {{ (float)$ord->paid_amount }},
             balance: {{ (float)$ord->balance }}
         },
+        @endif
         @endforeach
     ];
 
     let currentOrderBalance = 0;
 
-    // Filter order select options strictly by customer
+    // Filter order select options strictly by customer and only with outstanding balance
     function filterOrdersByCustomer(customerId) {
         const orderSelect = document.getElementById('paymentOrderId');
         const $orderSelect = (typeof jQuery !== 'undefined') ? jQuery(orderSelect) : null;
@@ -435,20 +439,20 @@
         orderSelect.innerHTML = '<option value="">-- Select Order --</option>';
 
         const filtered = customerId 
-            ? allOrders.filter(o => String(o.customerId) === String(customerId))
-            : allOrders;
+            ? allOrders.filter(o => String(o.customerId) === String(customerId) && Number(o.balance) > 0)
+            : allOrders.filter(o => Number(o.balance) > 0);
 
         if (customerId && filtered.length === 0) {
             const noOpt = document.createElement('option');
             noOpt.value = '';
             noOpt.disabled = true;
-            noOpt.innerText = 'No pending orders found for this customer';
+            noOpt.innerText = 'No outstanding orders found for this customer';
             orderSelect.appendChild(noOpt);
-            document.getElementById('orderFilterNote').innerHTML = '<span class="text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>No approved orders found for this customer.</span>';
+            document.getElementById('orderFilterNote').innerHTML = '<span class="text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>No orders with an outstanding balance found for this customer.</span>';
         } else {
             document.getElementById('orderFilterNote').innerHTML = customerId 
-                ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>Showing ${filtered.length} order(s) for this customer.</span>` 
-                : '<i class="bi bi-info-circle me-1"></i>Choose customer\'s order.';
+                ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>Showing ${filtered.length} order(s) with outstanding balance.</span>` 
+                : '<i class="bi bi-info-circle me-1"></i>Choose customer\'s order with outstanding balance.';
 
             filtered.forEach(o => {
                 const opt = document.createElement('option');

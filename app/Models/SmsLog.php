@@ -15,6 +15,7 @@ class SmsLog extends Model
         'reference_id',
         'sender_id',
         'message',
+        'sms_count',
         'status',
         'response_code',
         'response_body',

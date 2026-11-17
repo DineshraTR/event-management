@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'SMS History & Delivery Logs • CEYLON WEDS')
+@section('title', 'SMS History & Delivery Logs')
 @section('page-title', 'SMS Delivery Logs')
 
 @section('content')
@@ -58,12 +58,14 @@
         <div>
             <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
                 <h4 class="mb-0 fw-bold text-dark" style="letter-spacing: -0.3px;">Customer SMS Notifications</h4>
-                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5" style="font-size: 11px; font-weight: 600;">
-                    <i class="bi bi-broadcast me-1"></i> Mask: {{ config('services.fitsms.sender_id', 'CEYLON WEDS') }}
-                </span>
-                <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 11px;">
-                    Fit SMS Gateway v4
-                </span>
+                @if(isset($quota))
+                    <span class="badge {{ ($quota->status === 'active' && $quota->remaining > 0) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle' }} px-2 py-0.5" style="font-size: 11px; font-weight: 600;">
+                        <i class="bi bi-speedometer2 me-1"></i> Quota: {{ number_format($quota->current_qty) }} / {{ number_format($quota->monthly_limit) }} ({{ number_format($quota->remaining) }} Left)
+                    </span>
+                    <span class="badge {{ $quota->status === 'active' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-danger text-white' }} px-2 py-0.5" style="font-size: 11px;">
+                        Status: {{ ucfirst($quota->status) }}
+                    </span>
+                @endif
             </div>
             <p class="text-muted small mb-0">Automated SMS messages dispatched upon quotation creation, order generation, and payment receipts.</p>
         </div>
@@ -81,6 +83,17 @@
     </div>
 </div>
 
+@if(isset($quota) && ($quota->status === 'deactive' || $quota->remaining <= 0))
+    <div class="alert alert-warning alert-dismissible fade show d-flex align-items-center gap-2 mb-4 shadow-sm" role="alert" style="border-radius: 10px; border-left: 4px solid #f59e0b;">
+        <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
+        <div>
+            <strong>Monthly SMS Quota Limit Reached ({{ number_format($quota->current_qty) }} / {{ number_format($quota->monthly_limit) }}):</strong>
+            Outbound customer SMS sending is currently <strong>deactivated</strong> for period <code>{{ $quota->period }}</code>. Any attempted SMS will be logged as failed due to quota exhaustion. All regular business operations (creating events, quotations, orders, and payments) continue normally.
+        </div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
 @if(session('success'))
     <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-4 shadow-sm" role="alert" style="border-radius: 10px;">
         <i class="bi bi-check-circle-fill fs-5"></i>
@@ -94,6 +107,82 @@
         <i class="bi bi-exclamation-triangle-fill fs-5"></i>
         <div>{{ session('error') }}</div>
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+@endif
+
+<!-- SMS Quota Overview Card -->
+@if(isset($quota))
+    @php
+        $quotaPercentage = $quota->monthly_limit > 0 ? min(100, round(($quota->current_qty / $quota->monthly_limit) * 100, 1)) : 0;
+        $isDeactive = $quota->status === 'deactive' || $quota->remaining <= 0;
+    @endphp
+    <div class="card shadow-sm border-0 mb-4" style="border-radius: 12px; border: 1px solid {{ $isDeactive ? '#fed7aa' : '#edf2f7' }} !important; background: #ffffff;">
+        <div class="card-body p-3 p-md-4">
+            <div class="row align-items-center g-3">
+                <div class="col-12 col-lg-5">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="sms-stat-icon {{ $isDeactive ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success' }} shadow-sm"
+                            style="width: 52px; height: 52px; font-size: 24px; border-radius: 12px;">
+                            <i class="bi bi-speedometer2"></i>
+                        </div>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                <h5 class="mb-0 fw-bold text-dark" style="letter-spacing: -0.2px;">Monthly SMS Quota</h5>
+                                <span class="badge {{ $quota->status === 'active' ? 'bg-success text-white' : 'bg-danger text-white' }} px-2 py-0.5" style="font-size: 11px; font-weight: 600;">
+                                    <i class="bi {{ $quota->status === 'active' ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }} me-1"></i>{{ ucfirst($quota->status) }}
+                                </span>
+                                <!-- <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 11px;">
+                                    <i class="bi bi-calendar3 me-1"></i>Period: {{ $quota->period }}
+                                </span> -->
+                            </div>
+                            <small class="text-muted d-block">
+                                @if($isDeactive)
+                                    <span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>Quota limit reached or status is deactivated. Customer SMS sending is halted.</span>
+                                @else
+                                    <span class="text-success fw-medium"><i class="bi bi-shield-check me-1"></i>Active &bull; Automatically increments with each sent customer notification.</span>
+                                @endif
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-7">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-4 text-center border-start">
+                            <small class="text-muted text-uppercase fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Current Used</small>
+                            <h4 class="mb-0 fw-bold text-dark mt-1">{{ number_format($quota->current_qty) }} <span class="text-muted fw-normal" style="font-size: 12px;">SMS</span></h4>
+                        </div>
+                        <div class="col-4 text-center border-start">
+                            <small class="text-muted text-uppercase fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Monthly Limit</small>
+                            <h4 class="mb-0 fw-bold text-dark mt-1">{{ number_format($quota->monthly_limit) }} <span class="text-muted fw-normal" style="font-size: 12px;">SMS</span></h4>
+                        </div>
+                        <div class="col-4 text-center border-start">
+                            <small class="text-muted text-uppercase fw-bold" style="font-size: 11px; letter-spacing: 0.5px;">Remaining</small>
+                            <h4 class="mb-0 fw-bold {{ ($quota->status === 'active' && $quota->remaining > 0) ? 'text-success' : 'text-danger' }} mt-1">
+                                {{ number_format($quota->remaining) }} <span class="text-muted fw-normal" style="font-size: 12px;">SMS</span>
+                            </h4>
+                        </div>
+                        <div class="col-12 mt-2 pt-1">
+                            <div class="d-flex justify-content-between align-items-center small text-muted mb-1" style="font-size: 11.5px;">
+                                <span>Monthly Usage Progress</span>
+                                <span class="fw-bold {{ $quotaPercentage >= 90 ? 'text-danger' : ($quotaPercentage >= 75 ? 'text-warning' : 'text-primary') }}">
+                                    {{ $quotaPercentage }}% Used &bull; {{ number_format($quota->remaining) }} Left
+                                </span>
+                            </div>
+                            <div class="progress" style="height: 8px; border-radius: 4px; background-color: #f1f5f9;">
+                                <div class="progress-bar {{ $quotaPercentage >= 90 ? 'bg-danger' : ($quotaPercentage >= 75 ? 'bg-warning' : 'bg-primary') }}" 
+                                     role="progressbar" 
+                                     style="width: {{ $quotaPercentage }}%;" 
+                                     aria-valuenow="{{ $quotaPercentage }}" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="100">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endif
 
@@ -237,13 +326,13 @@
             <tbody>
                 @forelse($logs as $log)
                     <tr>
-                        <!-- Recipient Phone & Mask -->
+                        <!-- Recipient Phone & SMS Units -->
                         <td class="ps-4">
                             <div class="fw-bold text-dark font-monospace" style="font-size: 13px;">
                                 <i class="bi bi-phone text-secondary me-1"></i>{{ $log->recipient }}
                             </div>
                             <small class="text-muted" style="font-size: 11px;">
-                                Sender ID: <span class="fw-semibold text-secondary">{{ $log->sender_id }}</span>
+                                <i class="bi bi-chat-left-text text-secondary me-1"></i>{{ $log->sms_count ?? 1 }} SMS ({{ mb_strlen($log->message) }} chars)
                             </small>
                         </td>
 
@@ -342,16 +431,15 @@
                         <!-- Actions -->
                         <td class="text-end pe-4 text-nowrap">
                             <div class="d-inline-flex align-items-center gap-1">
-                                <!-- View Payload Button -->
-                                <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" title="View Message & Gateway Response"
+                                <!-- View Details Button -->
+                                <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" title="View Message Details"
                                     onclick="showSmsDetails({{ json_encode([
                                         'recipient' => $log->recipient,
-                                        'sender_id' => $log->sender_id,
+                                        'sms_count' => $log->sms_count ?? 1,
+                                        'char_count' => mb_strlen($log->message),
                                         'type' => $log->type,
                                         'status' => $log->status,
                                         'message' => $log->message,
-                                        'response_code' => $log->response_code,
-                                        'response_body' => $log->response_body,
                                         'error_message' => $log->error_message,
                                         'sent_at' => $log->sent_at ? $log->sent_at->format('Y-m-d H:i:s') : 'N/A',
                                         'created_at' => $log->created_at->format('Y-m-d H:i:s')
@@ -374,7 +462,7 @@
                         <td colspan="7" class="text-center py-5 text-muted">
                             <i class="bi bi-chat-square-dots fs-1 d-block mb-2 text-secondary opacity-50"></i>
                             <div class="fw-semibold" style="font-size: 14px;">No SMS logs found</div>
-                            <small class="text-muted">Customer notification messages sent via Fit SMS will appear here automatically.</small>
+                            <small class="text-muted">Customer notification messages will appear here automatically.</small>
                         </td>
                     </tr>
                 @endforelse
@@ -394,7 +482,7 @@
     @endif
 </div>
 
-<!-- Modal: SMS Details & Gateway Payload Inspector -->
+<!-- Modal: SMS Details -->
 <div class="modal fade" id="smsDetailsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
@@ -407,33 +495,28 @@
             </div>
             <div class="modal-body p-4">
                 <div class="row g-3 mb-3">
-                    <div class="col-md-6">
+                    <div class="col-md-5">
                         <small class="text-muted text-uppercase fw-bold" style="font-size: 11px;">Recipient Phone</small>
                         <div class="fw-bold text-dark font-monospace mt-1" id="modalRecipient"></div>
                     </div>
-                    <div class="col-md-3">
-                        <small class="text-muted text-uppercase fw-bold" style="font-size: 11px;">Sender ID / Mask</small>
-                        <div class="fw-bold text-primary mt-1" id="modalSenderId"></div>
+                    <div class="col-md-4">
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 11px;">SMS Length & Units</small>
+                        <div class="fw-bold text-secondary mt-1" id="modalSmsUnits"></div>
                     </div>
                     <div class="col-md-3">
-                        <small class="text-muted text-uppercase fw-bold" style="font-size: 11px;">Gateway Status</small>
+                        <small class="text-muted text-uppercase fw-bold" style="font-size: 11px;">Status</small>
                         <div class="mt-1" id="modalStatusBadge"></div>
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark mb-1">Message Delivered</label>
+                    <label class="form-label small fw-bold text-dark mb-1">Message Content</label>
                     <div class="p-3 bg-light rounded-3 border" style="font-size: 13px; line-height: 1.6; white-space: pre-line;" id="modalMessage"></div>
                 </div>
 
-                <div id="modalErrorSection" class="mb-3 d-none">
-                    <label class="form-label small fw-bold text-danger mb-1">Error Diagnostics</label>
+                <div id="modalErrorSection" class="mb-0 d-none">
+                    <label class="form-label small fw-bold text-danger mb-1">Error Diagnostics / Quota Alert</label>
                     <div class="p-2.5 bg-danger-subtle text-danger rounded-3 border border-danger-subtle small font-monospace" id="modalErrorMessage"></div>
-                </div>
-
-                <div>
-                    <label class="form-label small fw-bold text-dark mb-1">Fit SMS Gateway Raw Response Payload</label>
-                    <pre class="bg-dark text-light p-3 rounded-3 small font-monospace mb-0" style="max-height: 180px; overflow-y: auto;" id="modalResponseBody"></pre>
                 </div>
             </div>
             <div class="modal-footer bg-light py-2 px-4 border-top">
@@ -447,7 +530,7 @@
 <script>
     function showSmsDetails(data) {
         document.getElementById('modalRecipient').innerText = data.recipient;
-        document.getElementById('modalSenderId').innerText = data.sender_id || 'CEYLON WEDS';
+        document.getElementById('modalSmsUnits').innerText = (data.sms_count || 1) + ' SMS (' + (data.char_count || 0) + ' chars)';
         document.getElementById('modalMessage').innerText = data.message;
         
         const statusEl = document.getElementById('modalStatusBadge');
@@ -466,19 +549,6 @@
         } else {
             errSection.classList.add('d-none');
         }
-
-        let respText = data.response_body;
-        try {
-            if (respText) {
-                const parsed = JSON.parse(respText);
-                respText = JSON.stringify(parsed, null, 2);
-            } else {
-                respText = '// No response payload recorded (code: ' + (data.response_code || 'N/A') + ')';
-            }
-        } catch (e) {
-            // Keep bare text
-        }
-        document.getElementById('modalResponseBody').innerText = respText;
 
         const modal = new bootstrap.Modal(document.getElementById('smsDetailsModal'));
         modal.show();

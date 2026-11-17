@@ -28,6 +28,7 @@ class DatabaseSchemaBootstrapper
             self::ensureLegacyColumns();
             self::ensureAuditLogsTable();
             self::ensureSmsLogsTable();
+            self::ensureSmsQuotaTable();
             self::backfillLegacyPackages();
         } catch (\Throwable $e) {
             Log::error('DatabaseSchemaBootstrapper failed: ' . $e->getMessage());
@@ -309,6 +310,7 @@ class DatabaseSchemaBootstrapper
                 $table->unsignedBigInteger('reference_id')->nullable()->index();
                 $table->string('sender_id', 50)->default('CEYLON WEDS');
                 $table->text('message');
+                $table->integer('sms_count')->default(1);
                 $table->string('status', 20)->default('pending')->index(); // sent, failed, pending
                 $table->integer('response_code')->nullable();
                 $table->text('response_body')->nullable();
@@ -318,6 +320,95 @@ class DatabaseSchemaBootstrapper
 
                 $table->foreign('customer_id')->references('id')->on('customers')->nullOnDelete();
             });
+        } elseif (!Schema::hasColumn('sms_logs', 'sms_count')) {
+            Schema::table('sms_logs', function (Blueprint $table) {
+                $table->integer('sms_count')->default(1)->after('message');
+            });
+        }
+    }
+
+    /**
+     * Ensures sms_quota table exists with default monthly limit of 2000.
+     * Takes the initial count from existing sms_logs ONLY when the table is first created / initialized.
+     * After initial creation, current_qty is NEVER overwritten or re-calculated from sms_logs even if current_qty is 0.
+     */
+    protected static function ensureSmsQuotaTable(): void
+    {
+        $tableWasCreated = false;
+
+        if (!Schema::hasTable('sms_quota')) {
+            Schema::create('sms_quota', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedInteger('monthly_limit')->default(2000)->comment('Max SMS allowed per month. Managed via DB only.');
+                $table->unsignedInteger('current_qty')->default(0);
+                $table->string('period', 20)->default(date('Y-m'))->index();
+                $table->string('status', 20)->default('active')->index();
+                $table->timestamps();
+            });
+            $tableWasCreated = true;
+        }
+
+        // Initialize default quota row for current period
+        try {
+            $currentPeriod = date('Y-m');
+
+            // Check if sms_quota has never been initialized (table was just created or has 0 rows)
+            $isInitialSetup = $tableWasCreated || (\Illuminate\Support\Facades\DB::table('sms_quota')->count() === 0);
+
+            if ($isInitialSetup) {
+                // Calculate units from existing old sms_logs ONLY on initial table creation
+                $initialConsumedUnits = 0;
+                if (Schema::hasTable('sms_logs')) {
+                    $existingLogs = \Illuminate\Support\Facades\DB::table('sms_logs')->get();
+                    foreach ($existingLogs as $log) {
+                        $len = mb_strlen($log->message ?? '', 'UTF-8');
+                        $units = max(1, (int) ceil($len / 125));
+
+                        \Illuminate\Support\Facades\DB::table('sms_logs')
+                            ->where('id', $log->id)
+                            ->update(['sms_count' => $units]);
+
+                        $logPeriod = !empty($log->created_at) ? date('Y-m', strtotime($log->created_at)) : $currentPeriod;
+                        if ($logPeriod === $currentPeriod && $log->status === 'sent') {
+                            $initialConsumedUnits += $units;
+                        }
+                    }
+                }
+
+                $limit = 2000;
+                $status = ($initialConsumedUnits >= $limit) ? 'deactive' : 'active';
+
+                \Illuminate\Support\Facades\DB::table('sms_quota')->insert([
+                    'monthly_limit' => $limit,
+                    'current_qty' => $initialConsumedUnits,
+                    'period' => $currentPeriod,
+                    'status' => $status,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                return;
+            }
+
+            // Routine requests (table already exists and has records):
+            // If quota row for current period does not exist yet (new month starts), create with current_qty = 0.
+            // NEVER take count from sms_logs later, and NEVER overwrite current_qty if it is 0.
+            $quotaRow = \Illuminate\Support\Facades\DB::table('sms_quota')->where('period', $currentPeriod)->first();
+            if (!$quotaRow) {
+                $latest = \Illuminate\Support\Facades\DB::table('sms_quota')->latest('id')->first();
+                $limit = $latest ? $latest->monthly_limit : 2000;
+
+                \Illuminate\Support\Facades\DB::table('sms_quota')->insert([
+                    'monthly_limit' => $limit,
+                    'current_qty' => 0,
+                    'period' => $currentPeriod,
+                    'status' => 'active',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('DatabaseSchemaBootstrapper ensureSmsQuotaTable init: ' . $e->getMessage());
         }
     }
 
