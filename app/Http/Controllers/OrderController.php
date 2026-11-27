@@ -122,6 +122,7 @@ class OrderController extends Controller
             'package_sell_price' => 'nullable|numeric|min:0',
             'package_name' => 'nullable|string',
             'packages' => 'nullable|array',
+            'packages.*.description' => 'nullable|string',
             'services' => 'nullable|array',
             'other_charges' => 'nullable|array',
             'removed_event_package_ids' => 'nullable|array',
@@ -206,6 +207,10 @@ class OrderController extends Controller
                                 'total_price' => $lineTotal,
                             ]);
                             $epkgId = $newEventPkg->id;
+                        } elseif ($epkgId && $event) {
+                            EventPackage::where('event_id', $event->id)
+                                ->whereKey($epkgId)
+                                ->update(['description' => $p['description'] ?? null]);
                         }
 
                         OrderPackage::create([
@@ -321,10 +326,11 @@ class OrderController extends Controller
                 }
             }
 
+            $order->recalculateTotals();
             if ($event) {
+                $event->update(['discount' => $order->discount]);
                 $event->recalculateTotals();
             }
-            $order->recalculateTotals();
         });
 
         \App\Services\AuditLogger::log(
@@ -393,6 +399,7 @@ class OrderController extends Controller
             'package_sell_price' => 'nullable|numeric|min:0',
             'package_name' => 'nullable|string',
             'packages' => 'nullable|array',
+            'packages.*.description' => 'nullable|string',
             'services' => 'nullable|array',
             'other_charges' => 'nullable|array',
             'removed_event_package_ids' => 'nullable|array',
@@ -475,6 +482,10 @@ class OrderController extends Controller
                                 'total_price' => $lineTotal,
                             ]);
                             $epkgId = $newEventPkg->id;
+                        } elseif ($epkgId && $event) {
+                            EventPackage::where('event_id', $event->id)
+                                ->whereKey($epkgId)
+                                ->update(['description' => $p['description'] ?? null]);
                         }
 
                         OrderPackage::create([
@@ -591,10 +602,11 @@ class OrderController extends Controller
                 }
             }
 
+            $order->recalculateTotals();
             if ($event) {
+                $event->update(['discount' => $order->discount]);
                 $event->recalculateTotals();
             }
-            $order->recalculateTotals();
         });
 
         \App\Services\AuditLogger::log(

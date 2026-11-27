@@ -111,6 +111,7 @@ class QuotationController extends Controller
             'discount' => 'nullable|numeric|min:0',
             'remarks' => 'nullable|string',
             'packages' => 'nullable|array',
+            'packages.*.description' => 'nullable|string',
         ]);
 
         $packagesData = $request->input('packages', []);
@@ -277,6 +278,7 @@ class QuotationController extends Controller
             'status' => 'required|in:draft,sent,accepted,rejected',
             'remarks' => 'nullable|string',
             'packages' => 'nullable|array',
+            'packages.*.description' => 'nullable|string',
         ]);
 
         $packagesData = $request->input('packages', []);

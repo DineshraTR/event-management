@@ -892,11 +892,6 @@
         const lineTotal = (parseFloat(pkg.unit_price) || 0) * (parseInt(pkg.qty) || 1);
         const pkgDesc = pkg.description || '';
 
-        let descHtml = '';
-        if (pkgDesc && pkgDesc.trim() !== '') {
-            descHtml = `<div class="text-muted small mt-1" style="white-space: pre-line; font-size: 11.5px; line-height: 1.45;"><i class="bi bi-text-paragraph text-primary me-1"></i>${escapeHtml(pkgDesc)}</div>`;
-        }
-
         const tr = document.createElement('tr');
         tr.id = `qpkg_row_${idx}`;
         tr.className = 'qpkg-row';
@@ -904,12 +899,11 @@
             <td>
                 <div class="fw-bold text-dark">${escapeHtml(pkg.package_name)}</div>
                 ${pkg.category_name ? `<div class="small text-muted"><i class="bi bi-tag me-1"></i>${escapeHtml(pkg.category_name)}</div>` : ''}
-                ${descHtml}
+                <textarea name="packages[${idx}][description]" class="form-control form-control-sm mt-2" rows="2" placeholder="Package description...">${escapeHtml(pkgDesc)}</textarea>
                 <input type="hidden" name="packages[${idx}][id]" value="${pkg.id || ''}">
                 <input type="hidden" name="packages[${idx}][event_sub_category_id]" value="${pkg.event_sub_category_id || ''}">
                 <input type="hidden" name="packages[${idx}][package_name]" value="${escapeHtml(pkg.package_name)}">
                 <input type="hidden" name="packages[${idx}][category_name]" value="${escapeHtml(pkg.category_name || '')}">
-                <input type="hidden" name="packages[${idx}][description]" value="${escapeHtml(pkgDesc)}">
             </td>
             <td>
                 <input type="number" step="0.01" min="0" name="packages[${idx}][unit_price]" id="qpkg_unit_price_${idx}"
