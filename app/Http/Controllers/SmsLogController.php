@@ -45,7 +45,7 @@ class SmsLogController extends Controller
 
         $logs = $query->latest('created_at')->paginate(25)->withQueryString();
         $customers = Customer::where('is_active', true)->orderBy('name')->get(['id', 'name', 'phone']);
-        $quota = \App\Models\SmsQuota::getCurrentQuota();
+        $quota = \App\Services\SmsQuotaService::getCurrentQuota();
 
         return view('sms_logs.index', compact('logs', 'stats', 'customers', 'quota'));
     }

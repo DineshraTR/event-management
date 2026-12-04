@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\SmsLog;
-use App\Models\SmsQuota;
 use App\Models\Quotation;
 use App\Models\Order;
 use App\Models\Payment;
@@ -92,25 +91,13 @@ class FitSmsService
         // Calculate consumed SMS units based on 125 characters per SMS
         $smsUnits = self::calculateSmsUnits($message);
 
-        // Check SMS Quota limits
-        $quota = SmsQuota::getCurrentQuota();
-        $isQuotaExceeded = false;
-        $quotaErrorMsg = null;
+        // Check SMS Quota limits via standalone SmsQuotaService
+        $quotaCheck = SmsQuotaService::canSend($smsUnits);
+        $quota = $quotaCheck['quota'];
 
-        if ($quota->status === 'deactive' || $quota->current_qty >= $quota->monthly_limit) {
-            $isQuotaExceeded = true;
-            if ($quota->status !== 'deactive') {
-                $quota->update(['status' => 'deactive']);
-            }
-            $quotaErrorMsg = "SMS Quota Exceeded. Monthly limit reached ({$quota->current_qty}/{$quota->monthly_limit}). SMS sending is deactivated.";
-        } elseif (($quota->current_qty + $smsUnits) > $quota->monthly_limit) {
-            $isQuotaExceeded = true;
-            $quota->update(['status' => 'deactive']);
-            $quotaErrorMsg = "SMS Quota Exceeded. Message length requires {$smsUnits} SMS, which exceeds remaining monthly limit ({$quota->remaining}/{$quota->monthly_limit}). SMS sending is deactivated.";
-        }
-
-        // If quota is blocked/deactivated, log the failed attempt without calling Fit SMS API
-        if ($isQuotaExceeded) {
+        // If quota is blocked/deactivated/expired, log the failed attempt without calling Fit SMS API
+        if (!$quotaCheck['allowed']) {
+            $quotaErrorMsg = $quotaCheck['reason'];
             $log = SmsLog::create([
                 'recipient' => $formattedPhone ?: ($rawPhone ?: 'NO_PHONE'),
                 'customer_id' => $customerId,
@@ -198,15 +185,8 @@ class FitSmsService
                     'sent_at' => now(),
                 ]);
 
-                // Increment consumed SMS quota units in database
-                $quota->increment('current_qty', $smsUnits);
-                $quota->refresh();
-
-                // If monthly limit is reached, automatically de-activate quota
-                if ($quota->current_qty >= $quota->monthly_limit) {
-                    $quota->update(['status' => 'deactive']);
-                    Log::warning("FitSMS monthly quota reached ({$quota->current_qty}/{$quota->monthly_limit}). Status automatically changed to deactive.");
-                }
+                // Increment consumed SMS quota units and auto-deactivate if limit/period reached
+                SmsQuotaService::consume($quota, $smsUnits);
 
                 \App\Services\AuditLogger::log(
                     'sms_sent',

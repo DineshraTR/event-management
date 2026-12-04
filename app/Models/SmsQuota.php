@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SmsQuotaService;
 use Illuminate\Database\Eloquent\Model;
 
 class SmsQuota extends Model
@@ -21,28 +22,12 @@ class SmsQuota extends Model
     ];
 
     /**
-     * Get or create the SMS quota record for the current month / period.
+     * Get or create the SMS quota record for the current month / period,
+     * automatically deactivating any expired or exhausted quotas.
      */
     public static function getCurrentQuota(): self
     {
-        $currentPeriod = now()->format('Y-m');
-
-        $quota = self::where('period', $currentPeriod)->first();
-
-        if (!$quota) {
-            // Carry forward limit from last quota if exists, else default to 2000
-            $lastQuota = self::latest('id')->first();
-            $limit = $lastQuota ? $lastQuota->monthly_limit : 2000;
-
-            $quota = self::create([
-                'monthly_limit' => $limit,
-                'current_qty' => 0,
-                'period' => $currentPeriod,
-                'status' => 'active',
-            ]);
-        }
-
-        return $quota;
+        return SmsQuotaService::getCurrentQuota();
     }
 
     /**
@@ -54,10 +39,14 @@ class SmsQuota extends Model
     }
 
     /**
-     * Check if quota is active and has enough units remaining.
+     * Check if quota is for the current month, active, and has enough units remaining.
      */
     public function isAvailable(int $requiredUnits = 1): bool
     {
+        if ($this->period !== SmsQuotaService::currentPeriod()) {
+            return false;
+        }
+
         if ($this->status !== 'active') {
             return false;
         }

@@ -87,8 +87,8 @@
     <div class="alert alert-warning alert-dismissible fade show d-flex align-items-center gap-2 mb-4 shadow-sm" role="alert" style="border-radius: 10px; border-left: 4px solid #f59e0b;">
         <i class="bi bi-exclamation-triangle-fill fs-5 text-warning"></i>
         <div>
-            <strong>Monthly SMS Quota Limit Reached ({{ number_format($quota->current_qty) }} / {{ number_format($quota->monthly_limit) }}):</strong>
-            Outbound customer SMS sending is currently <strong>deactivated</strong> for period <code>{{ $quota->period }}</code>. Any attempted SMS will be logged as failed due to quota exhaustion. All regular business operations (creating events, quotations, orders, and payments) continue normally.
+            <strong>Monthly SMS Quota Limit Reached ({{ number_format($quota->current_qty) }} / {{ number_format($quota->monthly_limit) }}):</strong> or Period ended.
+            Outbound customer SMS sending is currently <strong>deactivated</strong> for period <code>{{ $quota->period }}</code>. Any attempted SMS will be logged as failed due to quota exhaustion or monthly Period ended. All regular business operations (creating events, quotations, orders, and payments) continue normally.
         </div>
         <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
@@ -131,9 +131,9 @@
                                 <span class="badge {{ $quota->status === 'active' ? 'bg-success text-white' : 'bg-danger text-white' }} px-2 py-0.5" style="font-size: 11px; font-weight: 600;">
                                     <i class="bi {{ $quota->status === 'active' ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }} me-1"></i>{{ ucfirst($quota->status) }}
                                 </span>
-                                <!-- <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 11px;">
+                                <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 11px;">
                                     <i class="bi bi-calendar3 me-1"></i>Period: {{ $quota->period }}
-                                </span> -->
+                                </span>
                             </div>
                             <small class="text-muted d-block">
                                 @if($isDeactive)
