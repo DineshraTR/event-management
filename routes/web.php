@@ -44,6 +44,13 @@ Route::middleware('auth')->group(function () {
         Route::get('audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
         Route::get('audit-logs/{auditLog}', [\App\Http\Controllers\AuditLogController::class, 'show'])->name('audit-logs.show');
 
+        // PDPA Data Subject Rights (Admin Only — Access Export s.13, Erasure s.16, DSR Register s.17)
+        Route::get('admin/customers/{customer}/export-data', [\App\Http\Controllers\PrivacyRightsController::class, 'exportCustomerData'])->name('admin.customers.export-data');
+        Route::post('admin/customers/{customer}/erase', [\App\Http\Controllers\PrivacyRightsController::class, 'eraseCustomerData'])->name('admin.customers.erase');
+        Route::get('admin/data-subject-requests', [\App\Http\Controllers\PrivacyRightsController::class, 'indexDsr'])->name('admin.dsr.index');
+        Route::post('admin/data-subject-requests', [\App\Http\Controllers\PrivacyRightsController::class, 'storeDsr'])->name('admin.dsr.store');
+        Route::patch('admin/data-subject-requests/{dsr}', [\App\Http\Controllers\PrivacyRightsController::class, 'updateDsr'])->name('admin.dsr.update');
+
         // Cache Clearing Route (Admin Only)
         Route::get('/clear-cache', function () {
             $outputs = [];

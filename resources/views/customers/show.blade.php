@@ -64,6 +64,20 @@
                         </button>
                     @endif
                 </form>
+                @if(auth()->user()?->role === 'Admin')
+                    <a href="{{ route('admin.customers.export-data', $customer) }}" class="btn btn-sm btn-outline-dark" title="PDPA s.13 Right of Access Export">
+                        <i class="bi bi-download me-1"></i> Export Data (PDPA)
+                    </a>
+                    @if(!$customer->erased_at)
+                        <form method="POST" action="{{ route('admin.customers.erase', $customer) }}" class="d-inline m-0 p-0"
+                            onsubmit="return confirm('PDPA s.16 ERASURE: This will permanently anonymise this customer\'s personal data (name, NIC, phone, email, address) and scrub SMS/audit logs while keeping invoice totals. Continue?');">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-danger" title="PDPA s.16 Irreversible Erasure">
+                                <i class="bi bi-trash3 me-1"></i> Erase PII (PDPA)
+                            </button>
+                        </form>
+                    @endif
+                @endif
             </div>
         </div>
     </div>
