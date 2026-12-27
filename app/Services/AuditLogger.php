@@ -15,6 +15,17 @@ class AuditLogger
         'remember_token',
         '_token',
         '_method',
+        'nic',
+        'nic_hash',
+        'dob',
+        'phone',
+        'phone2',
+        'email',
+        'address',
+        'postal_code',
+        'account_number',
+        'recipient',
+        'message',
     ];
 
     /**

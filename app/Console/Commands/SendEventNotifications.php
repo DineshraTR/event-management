@@ -24,7 +24,7 @@ class SendEventNotifications extends Command
             ->get();
 
         foreach ($events7 as $event) {
-            Log::info("7-DAY NOTIFICATION: Event '{$event->event_name}' for customer '{$event->customer->name}' is on {$event->event_date->format('Y-m-d')}");
+            Log::info("7-DAY NOTIFICATION: Event #{$event->id} (customer #{$event->customer_id}) scheduled for {$event->event_date->format('Y-m-d')}");
             $event->update(['notification_7_sent' => true]);
         }
 
@@ -36,7 +36,7 @@ class SendEventNotifications extends Command
             ->get();
 
         foreach ($events3 as $event) {
-            Log::info("3-DAY NOTIFICATION: Event '{$event->event_name}' for customer '{$event->customer->name}' is on {$event->event_date->format('Y-m-d')}");
+            Log::info("3-DAY NOTIFICATION: Event #{$event->id} (customer #{$event->customer_id}) scheduled for {$event->event_date->format('Y-m-d')}");
             $event->update(['notification_3_sent' => true]);
         }
 

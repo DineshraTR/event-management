@@ -496,6 +496,7 @@
                         <li>Prices quoted in Sri Lankan Rupees (LKR) and valid until stated expiry date.</li>
                         <li>An advance deposit is required to confirm booking and secure the event date.</li>
                         <li>Deliverables beyond the agreed scope are subject to additional quotation.</li>
+                        <li>Personal data is processed under Sri Lanka's PDPA No. 9 of 2022. View our Privacy Notice (EN/සිංහල) at {{ url('/privacy-policy') }}.</li>
                     </ul>
                 </div>
             </div>

@@ -83,6 +83,66 @@ class FitSmsService
         $apiUrl = config('services.fitsms.url', 'https://app.fitsms.lk/api/v4/sms/send');
         $apiToken = config('services.fitsms.token');
 
+        // Enforce PDPA s.14 withdrawal/opt-out & processing restriction before sending
+        if ($customerId) {
+            $customer = \App\Models\Customer::find($customerId);
+            if ($customer && ($customer->sms_opt_out || $customer->processing_restricted || $customer->erased_at)) {
+                return SmsLog::create([
+                    'recipient' => 'REDACTED',
+                    'customer_id' => $customerId,
+                    'type' => $type,
+                    'reference_type' => $referenceType,
+                    'reference_id' => $referenceId,
+                    'sender_id' => $senderId,
+                    'message' => '[Suppressed: customer opted out or processing restricted]',
+                    'sms_count' => 0,
+                    'status' => 'failed',
+                    'response_code' => 403,
+                    'error_message' => 'SMS suppressed under PDPA s.14 (customer opted out, restricted, or erased).',
+                    'sent_at' => null,
+                ]);
+            }
+
+            // Enforce PDPA s.27: promotional/marketing SMS requires active recorded consent
+            if (in_array(strtolower($type), ['marketing', 'promotional'], true)) {
+                $hasMarketingConsent = \App\Models\CustomerConsent::hasActiveConsent($customerId, 'marketing_sms');
+                if (!$hasMarketingConsent) {
+                    return SmsLog::create([
+                        'recipient' => 'REDACTED',
+                        'customer_id' => $customerId,
+                        'type' => $type,
+                        'reference_type' => $referenceType,
+                        'reference_id' => $referenceId,
+                        'sender_id' => $senderId,
+                        'message' => '[Suppressed: no active marketing consent]',
+                        'sms_count' => 0,
+                        'status' => 'failed',
+                        'response_code' => 403,
+                        'error_message' => 'Promotional SMS blocked under PDPA s.27 (no active marketing_sms consent).',
+                        'sent_at' => null,
+                    ]);
+                }
+            }
+        }
+
+        if (empty($apiToken)) {
+            Log::warning("FitSMS delivery aborted: FIT_SMS_API_TOKEN is not configured (customer #{$customerId}).");
+            return SmsLog::create([
+                'recipient' => 'REDACTED',
+                'customer_id' => $customerId,
+                'type' => $type,
+                'reference_type' => $referenceType,
+                'reference_id' => $referenceId,
+                'sender_id' => $senderId,
+                'message' => $message,
+                'sms_count' => 0,
+                'status' => 'failed',
+                'response_code' => 500,
+                'error_message' => 'FIT_SMS_API_TOKEN is not configured in environment.',
+                'sent_at' => null,
+            ]);
+        }
+
         $formattedPhone = self::formatPhoneNumber($rawPhone);
 
         // Convert any HTML line breaks <br>, <br/>, <br /> into real SMS newlines (\n)
@@ -114,14 +174,14 @@ class FitSmsService
                 'sent_at' => null,
             ]);
 
-            Log::warning("FitSMS delivery blocked due to quota: {$quotaErrorMsg} for recipient '{$rawPhone}'");
+            Log::warning("FitSMS delivery blocked due to quota: {$quotaErrorMsg} (customer #{$customerId})");
             return $log;
         }
 
         // If phone number is invalid
         if (!$formattedPhone) {
             $log = SmsLog::create([
-                'recipient' => $rawPhone ?: 'NO_PHONE',
+                'recipient' => 'INVALID_PHONE',
                 'customer_id' => $customerId,
                 'type' => $type,
                 'reference_type' => $referenceType,
@@ -132,11 +192,11 @@ class FitSmsService
                 'status' => 'failed',
                 'response_code' => 400,
                 'response_body' => null,
-                'error_message' => "Invalid Sri Lankan phone number format: '{$rawPhone}'",
+                'error_message' => 'Invalid Sri Lankan phone number format.',
                 'sent_at' => null,
             ]);
 
-            Log::warning("FitSMS delivery aborted: Invalid phone number '{$rawPhone}' for customer ID {$customerId}");
+            Log::warning("FitSMS delivery aborted: Invalid phone number for customer ID {$customerId}");
             return $log;
         }
 
@@ -191,11 +251,11 @@ class FitSmsService
                 \App\Services\AuditLogger::log(
                     'sms_sent',
                     'SMS',
-                    "SMS to {$formattedPhone}",
-                    "Sent {$type} SMS ({$smsUnits} units) to {$formattedPhone}",
+                    "SMS #{$log->id}",
+                    "Sent {$type} SMS ({$smsUnits} units) for customer #{$customerId}",
                     $log->id,
                     null,
-                    ['recipient' => $formattedPhone, 'message' => $message, 'status' => 'sent', 'sms_count' => $smsUnits]
+                    ['type' => $type, 'status' => 'sent', 'sms_count' => $smsUnits]
                 );
             } else {
                 $errMsg = $json['message'] ?? $json['error'] ?? "Gateway returned HTTP status {$statusCode}";
@@ -206,7 +266,7 @@ class FitSmsService
                     'error_message' => $errMsg,
                 ]);
 
-                Log::warning("FitSMS delivery failed for {$formattedPhone}: {$errMsg}");
+                Log::warning("FitSMS delivery failed for sms_log #{$log->id} (customer #{$customerId}): {$errMsg}");
             }
         } catch (\Throwable $e) {
             $log->update([
@@ -215,7 +275,7 @@ class FitSmsService
                 'error_message' => 'Connection / Gateway Exception: ' . $e->getMessage(),
             ]);
 
-            Log::error("FitSMS exception when sending to {$formattedPhone}: " . $e->getMessage());
+            Log::error("FitSMS exception for sms_log #{$log->id} (customer #{$customerId}): " . $e->getMessage());
         }
 
         return $log;

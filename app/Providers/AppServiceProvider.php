@@ -34,7 +34,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Failed::class, function ($event) {
-            \App\Services\AuditLogger::logAuth('failed_login', $event->user, $event->credentials['email'] ?? null);
+            $identifier = $event->credentials['username'] ?? $event->credentials['email'] ?? null;
+            \App\Services\AuditLogger::logAuth('failed_login', $event->user, $identifier);
         });
     }
 }

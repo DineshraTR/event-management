@@ -446,6 +446,12 @@
                     <button class="btn btn-primary" type="submit" id="submitLoginBtn">
                         <span id="submitBtnText">Access Dashboard <i class="fa-solid fa-arrow-right ms-2"></i></span>
                     </button>
+
+                    <div class="text-center mt-3">
+                        <a href="{{ route('privacy.policy') }}" target="_blank" class="text-muted text-decoration-none" style="font-size: 0.82rem;">
+                            <i class="fa-solid fa-lock me-1"></i> Privacy Notice / රහස්‍යතා දැන්වීම (PDPA Sri Lanka)
+                        </a>
+                    </div>
                 </form>
             </div>
         </div>

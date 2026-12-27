@@ -22,34 +22,8 @@ use App\Http\Controllers\BankController;
 use App\Http\Controllers\ChequeController;
 use App\Http\Controllers\ExpenseCategoryController;
 
-// Cache Clearing Route (useful for shared hosting without terminal access)
-Route::get('/clear-cache', function () {
-    $outputs = [];
-
-    Artisan::call('config:clear');
-    $outputs[] = trim(Artisan::output()) ?: 'Config cache cleared.';
-
-    Artisan::call('route:clear');
-    $outputs[] = trim(Artisan::output()) ?: 'Route cache cleared.';
-
-    Artisan::call('view:clear');
-    $outputs[] = trim(Artisan::output()) ?: 'View cache cleared.';
-
-    Artisan::call('event:clear');
-    $outputs[] = trim(Artisan::output()) ?: 'Event cache cleared.';
-
-    try {
-        Artisan::call('cache:clear');
-        $outputs[] = trim(Artisan::output()) ?: 'Application cache cleared.';
-    } catch (\Throwable $e) {
-        $outputs[] = 'Application cache skipped (Database not reachable: ' . $e->getMessage() . ')';
-    }
-
-    return '<h2>Clear Cache Status</h2><pre>' . implode("\n", $outputs) . '</pre>';
-})->withoutMiddleware([
-    \App\Http\Middleware\SecurityHeaders::class,
-    \App\Http\Middleware\CheckSessionSecurity::class,
-]);
+// Public Privacy Notice (PDPA s.11 & Schedule V — English & Sinhala)
+Route::view('privacy-policy', 'privacy-policy')->name('privacy.policy');
 
 // Guest Auth Routes
 Route::middleware('guest')->group(function () {
@@ -62,9 +36,37 @@ Route::post('logout', [AuthController::class, 'logout'])->name('logout')->middle
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Users Management (Admin Only)
+    // Users Management & System Administration (Admin Only)
     Route::middleware('role:Admin')->group(function () {
         Route::resource('users', UserController::class);
+
+        // Audit Logs (Admin Only — contains IP addresses & activity trail)
+        Route::get('audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::get('audit-logs/{auditLog}', [\App\Http\Controllers\AuditLogController::class, 'show'])->name('audit-logs.show');
+
+        // PDPA Data Subject Rights (Admin Only — Access Export s.13, Erasure s.16, DSR Register s.17)
+        Route::get('admin/customers/{customer}/export-data', [\App\Http\Controllers\PrivacyRightsController::class, 'exportCustomerData'])->name('admin.customers.export-data');
+        Route::post('admin/customers/{customer}/erase', [\App\Http\Controllers\PrivacyRightsController::class, 'eraseCustomerData'])->name('admin.customers.erase');
+        Route::get('admin/data-subject-requests', [\App\Http\Controllers\PrivacyRightsController::class, 'indexDsr'])->name('admin.dsr.index');
+        Route::post('admin/data-subject-requests', [\App\Http\Controllers\PrivacyRightsController::class, 'storeDsr'])->name('admin.dsr.store');
+        Route::patch('admin/data-subject-requests/{dsr}', [\App\Http\Controllers\PrivacyRightsController::class, 'updateDsr'])->name('admin.dsr.update');
+
+        // Cache Clearing Route (Admin Only)
+        Route::get('/clear-cache', function () {
+            $outputs = [];
+            foreach (['config:clear', 'route:clear', 'view:clear', 'event:clear'] as $cmd) {
+                Artisan::call($cmd);
+                $outputs[] = trim(Artisan::output()) ?: "{$cmd} completed.";
+            }
+            try {
+                Artisan::call('cache:clear');
+                $outputs[] = trim(Artisan::output()) ?: 'cache:clear completed.';
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Manual cache:clear failed: ' . $e->getMessage());
+                $outputs[] = 'Application cache skipped (check server logs).';
+            }
+            return '<h2>Clear Cache Status</h2><pre>' . e(implode("\n", $outputs)) . '</pre>';
+        })->name('admin.clear-cache');
     });
 
     // Masters / Settings
@@ -131,26 +133,24 @@ Route::middleware('auth')->group(function () {
     Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');
     Route::get('api/calendar/events', [CalendarController::class, 'getEvents'])->name('api.calendar.events');
 
-    // Reports
-    Route::get('reports/cheques', [ReportController::class, 'chequesReport'])->name('reports.cheques');
-    Route::get('reports/payments', [ReportController::class, 'paymentsReport'])->name('reports.payments');
-    Route::get('reports/expenses', [ReportController::class, 'expensesReport'])->name('reports.expenses');
-    Route::get('reports/transactions', [ReportController::class, 'transactionsReport'])->name('reports.transactions');
-    Route::get('reports/order-pl', [ReportController::class, 'orderPL'])->name('reports.order-pl');
-    Route::get('reports/monthly-pl', [ReportController::class, 'monthlyPL'])->name('reports.monthly-pl');
-    Route::get('reports/customer-credit', [ReportController::class, 'customerCredit'])->name('reports.customer-credit');
-    Route::get('reports/order-history', [ReportController::class, 'orderHistory'])->name('reports.order-history');
+    // Reports & SMS Logs (Admin & Manager Only)
+    Route::middleware('role:Admin,Manager')->group(function () {
+        Route::get('reports/cheques', [ReportController::class, 'chequesReport'])->name('reports.cheques');
+        Route::get('reports/payments', [ReportController::class, 'paymentsReport'])->name('reports.payments');
+        Route::get('reports/expenses', [ReportController::class, 'expensesReport'])->name('reports.expenses');
+        Route::get('reports/transactions', [ReportController::class, 'transactionsReport'])->name('reports.transactions');
+        Route::get('reports/order-pl', [ReportController::class, 'orderPL'])->name('reports.order-pl');
+        Route::get('reports/monthly-pl', [ReportController::class, 'monthlyPL'])->name('reports.monthly-pl');
+        Route::get('reports/customer-credit', [ReportController::class, 'customerCredit'])->name('reports.customer-credit');
+        Route::get('reports/order-history', [ReportController::class, 'orderHistory'])->name('reports.order-history');
+
+        // Customer SMS Logs & Retries (Fit SMS Gateway)
+        Route::get('sms-logs', [\App\Http\Controllers\SmsLogController::class, 'index'])->name('sms-logs.index');
+        Route::post('sms-logs/{smsLog}/resend', [\App\Http\Controllers\SmsLogController::class, 'resend'])->name('sms-logs.resend');
+    });
 
     // Notifications
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('notifications/{id}/mark-read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
     Route::post('notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
-
-    // Audit Logs (Professional Activity Tracking)
-    Route::get('audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::get('audit-logs/{auditLog}', [\App\Http\Controllers\AuditLogController::class, 'show'])->name('audit-logs.show');
-
-    // Customer SMS Logs & Retries (Fit SMS Gateway)
-    Route::get('sms-logs', [\App\Http\Controllers\SmsLogController::class, 'index'])->name('sms-logs.index');
-    Route::post('sms-logs/{smsLog}/resend', [\App\Http\Controllers\SmsLogController::class, 'resend'])->name('sms-logs.resend');
 });
