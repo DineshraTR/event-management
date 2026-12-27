@@ -15,13 +15,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\CheckRole::class,
         ]);
 
-        $middleware->validateCsrfTokens(except: [
-            'expenses/categories/quick-store',
-            'expense-categories/quick-store',
-            'banks/quick-store',
-            'customers/quick-store',
-        ]);
-
         $middleware->web(append: [
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\CheckSessionSecurity::class,
