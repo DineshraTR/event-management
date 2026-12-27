@@ -75,13 +75,13 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
-                        <!-- NIC -->
+                        <!-- NIC (Optional) -->
                         <div class="col-12 col-md-6">
                             <label class="form-label small fw-semibold text-dark mb-1">
-                                NIC / ID Number <span class="text-danger">*</span>
+                                NIC / ID Number <span class="text-muted fw-normal">(Optional)</span>
                             </label>
                             <input type="text" name="nic" class="form-control @error('nic') is-invalid @enderror" 
-                                value="{{ old('nic', $customer->nic) }}" placeholder="199012345678" required>
+                                value="{{ old('nic', $customer->nic) }}" placeholder="199012345678 or 901234567V">
                             @error('nic')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
@@ -102,7 +102,50 @@
                             </label>
                             <textarea name="notes" rows="2" class="form-control @error('notes') is-invalid @enderror" 
                                 placeholder="Any additional notes or preferences">{{ old('notes', $customer->notes) }}</textarea>
+                            <small class="text-muted">Do not record health, religious, ethnic, or children's (under 16) personal details in free-text notes (PDPA Sri Lanka).</small>
                             @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+
+                        <!-- PDPA Consent & Withdrawal Controls (English & Sinhala) -->
+                        <div class="col-12">
+                            <div class="p-3 bg-light border rounded-3">
+                                <div class="small fw-bold text-dark mb-1">
+                                    Privacy, Consent &amp; Opt-Out / පෞද්ගලිකත්වය සහ කැමැත්ත ඉවත් කිරීම (PDPA ss.14, 27)
+                                </div>
+                                <p class="small text-muted mb-2">
+                                    Consent may be withdrawn at any time. Changes are recorded in the append-only consent log.
+                                    <a href="{{ route('privacy.policy') }}" target="_blank" class="fw-semibold">Privacy Notice / රහස්‍යතා දැන්වීම</a>
+                                </p>
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="checkbox" name="consent_transactional_sms" id="consentTransactionalSms" value="1"
+                                        {{ old('consent_transactional_sms', $hasTransactionalSmsConsent && !$customer->sms_opt_out) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="consentTransactionalSms">
+                                        Transactional SMS consent (quotations, orders, receipts) / ගනුදෙනු කෙටි පණිවුඩ කැමැත්ත
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="consent_marketing_sms" id="consentMarketingSms" value="1"
+                                        {{ old('consent_marketing_sms', $hasMarketingSmsConsent) ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="consentMarketingSms">
+                                        Promotional / marketing SMS consent / ප්‍රවර්ධන කෙටි පණිවුඩ කැමැත්ත
+                                    </label>
+                                </div>
+                                <hr class="my-2">
+                                <div class="form-check form-switch mb-1">
+                                    <input class="form-check-input" type="checkbox" name="sms_opt_out" id="smsOptOut" value="1"
+                                        {{ old('sms_opt_out', $customer->sms_opt_out) ? 'checked' : '' }}>
+                                    <label class="form-check-label small text-danger fw-semibold" for="smsOptOut">
+                                        SMS Opt-Out (Stop all SMS via FitSMS) / සියලුම SMS නවත්වන්න
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="processing_restricted" id="processingRestricted" value="1"
+                                        {{ old('processing_restricted', $customer->processing_restricted) ? 'checked' : '' }}>
+                                    <label class="form-check-label small text-warning fw-semibold" for="processingRestricted">
+                                        Restrict Further Processing (PDPA s.14 objection) / දත්ත සැකසීම සීමා කරන්න
+                                    </label>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Active Status Switch -->

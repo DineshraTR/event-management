@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CustomerController extends Controller
 {
@@ -18,12 +20,14 @@ class CustomerController extends Controller
         $query = Customer::withCount(['events', 'orders']);
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
+            $nicHash = Customer::hashNic($search);
+            $query->where(function ($q) use ($search, $nicHash) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('company_name', 'like', "%{$search}%")
                   ->orWhere('phone', 'like', "%{$search}%")
                   ->orWhere('phone2', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('nic_hash', $nicHash)
                   ->orWhere('nic', 'like', "%{$search}%")
                   ->orWhere('city', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%");
@@ -71,20 +75,39 @@ class CustomerController extends Controller
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
-            'nic' => 'required|string|max:30',
-            'dob' => 'nullable|date',
+            'nic' => ['nullable', 'string', 'max:30', 'regex:/^(?:[0-9]{9}[vVxX]|[0-9]{12})$/'],
+            'dob' => 'nullable|date|before_or_equal:-16 years',
             'lead_source' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'is_active' => 'nullable|boolean',
+        ], [
+            'nic.regex' => 'NIC must be a valid Sri Lankan NIC (9 digits followed by V/X, or 12 digits).',
+            'dob.before_or_equal' => 'Customer must be at least 16 years old (PDPA child-data protection).',
         ]);
         $validated['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+        $validated['sms_opt_out'] = !$request->boolean('consent_transactional_sms');
+        $validated['sms_opt_out_at'] = $validated['sms_opt_out'] ? now() : null;
+
         $customer = Customer::create($validated);
+
+        // Append-only Schedule III consent records
+        foreach (['transactional_sms' => 'consent_transactional_sms', 'marketing_sms' => 'consent_marketing_sms'] as $purpose => $field) {
+            CustomerConsent::create([
+                'customer_id' => $customer->id,
+                'purpose' => $purpose,
+                'granted' => $request->boolean($field),
+                'policy_version' => CustomerConsent::POLICY_VERSION,
+                'channel' => 'staff_form',
+                'recorded_by' => Auth::id(),
+                'ip_address' => $request->ip(),
+            ]);
+        }
 
         \App\Services\AuditLogger::log(
             'created',
             'Customer',
             $customer->name,
-            "Added new customer {$customer->name} ({$customer->phone})",
+            "Added new customer #{$customer->id}",
             $customer->id,
             null,
             $customer->toArray()
@@ -107,7 +130,9 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer)
     {
-        return view('customers.edit', compact('customer'));
+        $hasTransactionalSmsConsent = CustomerConsent::hasActiveConsent($customer->id, 'transactional_sms');
+        $hasMarketingSmsConsent = CustomerConsent::hasActiveConsent($customer->id, 'marketing_sms');
+        return view('customers.edit', compact('customer', 'hasTransactionalSmsConsent', 'hasMarketingSmsConsent'));
     }
 
     public function update(Request $request, Customer $customer)
@@ -121,21 +146,60 @@ class CustomerController extends Controller
             'address' => 'nullable|string',
             'city' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
-            'nic' => 'required|string|max:30',
-            'dob' => 'nullable|date',
+            'nic' => ['nullable', 'string', 'max:30', 'regex:/^(?:[0-9]{9}[vVxX]|[0-9]{12})$/'],
+            'dob' => 'nullable|date|before_or_equal:-16 years',
             'lead_source' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'is_active' => 'nullable|boolean',
+            'sms_opt_out' => 'nullable|boolean',
+            'processing_restricted' => 'nullable|boolean',
+        ], [
+            'nic.regex' => 'NIC must be a valid Sri Lankan NIC (9 digits followed by V/X, or 12 digits).',
+            'dob.before_or_equal' => 'Customer must be at least 16 years old (PDPA child-data protection).',
         ]);
         $validated['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : true;
+
+        $smsOptOut = $request->boolean('sms_opt_out') || !$request->boolean('consent_transactional_sms');
+        $validated['sms_opt_out'] = $smsOptOut;
+        if ($smsOptOut && !$customer->sms_opt_out) {
+            $validated['sms_opt_out_at'] = now();
+        } elseif (!$smsOptOut) {
+            $validated['sms_opt_out_at'] = null;
+        }
+
+        $restricted = $request->boolean('processing_restricted');
+        $validated['processing_restricted'] = $restricted;
+        if ($restricted && !$customer->processing_restricted) {
+            $validated['processing_restricted_at'] = now();
+        } elseif (!$restricted) {
+            $validated['processing_restricted_at'] = null;
+        }
+
         $oldValues = $customer->toArray();
         $customer->update($validated);
+
+        // Append-only Schedule III consent updates (record only when state changes)
+        foreach (['transactional_sms' => 'consent_transactional_sms', 'marketing_sms' => 'consent_marketing_sms'] as $purpose => $field) {
+            $newGranted = $request->boolean($field);
+            $prevGranted = CustomerConsent::hasActiveConsent($customer->id, $purpose);
+            if ($newGranted !== $prevGranted) {
+                CustomerConsent::create([
+                    'customer_id' => $customer->id,
+                    'purpose' => $purpose,
+                    'granted' => $newGranted,
+                    'policy_version' => CustomerConsent::POLICY_VERSION,
+                    'channel' => 'staff_form',
+                    'recorded_by' => Auth::id(),
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+        }
 
         \App\Services\AuditLogger::log(
             'updated',
             'Customer',
             $customer->name,
-            "Updated profile details for customer {$customer->name}",
+            "Updated profile details for customer #{$customer->id}",
             $customer->id,
             $oldValues,
             $customer->fresh()->toArray()

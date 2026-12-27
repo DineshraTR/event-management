@@ -74,13 +74,13 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
-                        <!-- NIC -->
+                        <!-- NIC (Optional - collect only when needed) -->
                         <div class="col-12 col-md-6">
                             <label class="form-label small fw-semibold text-dark mb-1">
-                                NIC / ID Number <span class="text-danger">*</span>
+                                NIC / ID Number <span class="text-muted fw-normal">(Optional)</span>
                             </label>
                             <input type="text" name="nic" class="form-control @error('nic') is-invalid @enderror" 
-                                value="{{ old('nic') }}" placeholder="199012345678" required>
+                                value="{{ old('nic') }}" placeholder="199012345678 or 901234567V">
                             @error('nic')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
 
@@ -101,7 +101,35 @@
                             </label>
                             <textarea name="notes" rows="2" class="form-control @error('notes') is-invalid @enderror" 
                                 placeholder="Any additional notes or preferences">{{ old('notes') }}</textarea>
+                            <small class="text-muted">Do not record health, religious, ethnic, or children's (under 16) personal details in free-text notes (PDPA Sri Lanka).</small>
                             @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+
+                        <!-- PDPA Consent & Notice (English & Sinhala) -->
+                        <div class="col-12">
+                            <div class="p-3 bg-light border rounded-3">
+                                <div class="small fw-bold text-dark mb-1">
+                                    Privacy & Consent / පෞද්ගලිකත්වය සහ කැමැත්ත (PDPA No. 9 of 2022)
+                                </div>
+                                <p class="small text-muted mb-2">
+                                    Customer data is collected for event booking, invoicing, and payment records. Consent below is optional and may be withdrawn at any time.
+                                    <br>
+                                    උත්සව වෙන්කරවා ගැනීම්, ඉන්වොයිසි සහ ගෙවීම් සඳහා පාරිභෝගික දත්ත රැස් කෙරේ. පහත කැමැත්ත ඕනෑම අවස්ථාවක ඉවත් කර ගත හැක.
+                                    <a href="{{ route('privacy.policy') }}" target="_blank" class="fw-semibold">Read Privacy Notice / රහස්‍යතා දැන්වීම</a>.
+                                </p>
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="checkbox" name="consent_transactional_sms" id="consentTransactionalSms" value="1" {{ old('consent_transactional_sms') ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="consentTransactionalSms">
+                                        Customer consents to receive transactional SMS updates (quotations, orders, payment receipts) via FitSMS. / උපුටා දැක්වීම්, ඇණවුම් සහ ගෙවීම් කෙටි පණිවුඩ (SMS) ලබා ගැනීමට කැමැත්ත ලබා දී ඇත.
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="consent_marketing_sms" id="consentMarketingSms" value="1" {{ old('consent_marketing_sms') ? 'checked' : '' }}>
+                                    <label class="form-check-label small" for="consentMarketingSms">
+                                        Customer consents to receive promotional / marketing SMS (optional). / ප්‍රවර්ධන කෙටි පණිවුඩ ලබා ගැනීමට කැමැත්ත ලබා දී ඇත (විකල්ප).
+                                    </label>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Active Status Switch -->
