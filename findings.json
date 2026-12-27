@@ -1,0 +1,296 @@
+{
+  "project": "Event Management System (Ceylon Wedding Company / CEYLON WEDS)",
+  "date": "2026-12-27",
+  "role": "controller",
+  "scope": "entire repository on branch pdpa-fixes after PDPA remediation (app/, bootstrap/, config/, database/, docs/privacy/, public/, resources/, routes/, tests/)",
+  "summary": "All code-level critical security exposures and missing PDPA technical controls have been remediated on branch pdpa-fixes. Remaining gaps are operational/organisational actions that require live execution: running the 3 new additive migrations, rotating previously exposed credentials (FitSMS token, APP_KEY, DB password) and scrubbing Git history, filling in DPO/hosting placeholders in the Privacy Notice, signing vendor DPAs, and self-hosting CDN assets.",
+  "criteria": [
+    {
+      "id": "C01",
+      "status": "pass",
+      "finding": "The PDPA clearly applies: Sri Lankan organisation (Ceylon Wedding Company / CEYLON WEDS) processing Sri Lankan customer and staff personal data.",
+      "evidence": ["app/Services/FitSmsService.php:17-53", "config/services.php:38-42"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C02",
+      "status": "pass",
+      "finding": "All personal data tables and processing flows are mapped to Schedule I lawful grounds in docs/privacy/data-inventory.md, NIC is optional, and consent-based SMS flows are separated from contract necessity.",
+      "evidence": ["docs/privacy/data-inventory.md:1-18", "app/Http/Controllers/CustomerController.php:77-94"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C03",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Append-only customer_consents table, model, and unticked bilingual (EN/SI) consent controls with withdrawal notice have been added. Remains partial until the additive migration is run on staging/production.",
+      "evidence": ["database/migrations/2026_12_27_000002_create_customer_consents_table.php:11-26", "app/Models/CustomerConsent.php:1-42", "resources/views/customers/create.blade.php:106-135"],
+      "fix": ["Run php artisan migrate on staging/production to create customer_consents"],
+      "effort": "S"
+    },
+    {
+      "id": "C04",
+      "status": "pass",
+      "finding": "No special-category columns exist; staff UI warnings advise against entering health, religious, ethnic, or under-16 details in free-text notes; DOB validation enforces age 16+.",
+      "evidence": ["resources/views/customers/create.blade.php:103", "app/Http/Controllers/CustomerController.php:78"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C05",
+      "status": "pass",
+      "finding": "Explicit purposes are documented in docs/privacy/data-inventory.md and /privacy-policy; PII fields are redacted in AuditLogger and removed from application Log::* calls.",
+      "evidence": ["app/Services/AuditLogger.php:12-29", "app/Console/Commands/SendEventNotifications.php:27", "docs/privacy/data-inventory.md:1-18"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C06",
+      "status": "pass",
+      "finding": "NIC is now optional on customer create/update, AuditLogger strips sensitive PII fields from JSON snapshots, and FitSmsService/SendEventNotifications no longer log customer names or raw phone numbers.",
+      "evidence": ["app/Http/Controllers/CustomerController.php:77", "app/Services/AuditLogger.php:12-29", "app/Services/FitSmsService.php:185-210"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C07",
+      "status": "pass",
+      "finding": "Sri Lankan NIC format validation (9 digits + V/X or 12 digits) and age >= 16 validation are enforced in CustomerController alongside profile edit controls.",
+      "evidence": ["app/Http/Controllers/CustomerController.php:77-85", "app/Http/Controllers/CustomerController.php:146-154"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C08",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Retention schedule is documented in docs/privacy/data-inventory.md, PurgeExpiredPersonalData (with --dry-run) is scheduled weekly in routes/console.php, and .env.example uses daily 14-day log rotation. Remains partial until production cron is confirmed and accounting retention is signed off.",
+      "evidence": ["app/Console/Commands/PurgeExpiredPersonalData.php:1-46", "routes/console.php:14-15", ".env.example:18-22"],
+      "fix": ["Enable Laravel scheduler cron on shared hosting and set LOG_STACK=daily in production .env"],
+      "effort": "S"
+    },
+    {
+      "id": "C09",
+      "status": "partial",
+      "severity": "high",
+      "finding": "All code-level critical security gaps are fixed: hardcoded FitSMS token removed, _____env.zip and database/event_management.sql untracked and gitignored, /clear-cache and audit-logs restricted to Admin, sms-logs and reports restricted to Admin/Manager, CSRF re-enabled on all quick-store endpoints, dual-read NIC encryption + HMAC blind index added, and PII redacted from logs. Remains partial until you rotate the previously exposed FitSMS token/APP_KEY/DB password, scrub Git history, run migrations, and set SESSION_ENCRYPT=true and SESSION_SECURE_COOKIE=true in production .env.",
+      "evidence": ["config/services.php:40", "routes/web.php:36-65", "bootstrap/app.php:13-22", "app/Models/Customer.php:35-72", "database/migrations/2026_12_27_000001_add_pdpa_fields_to_customers_table.php:10-31"],
+      "fix": [
+        "Rotate the previously exposed FitSMS API token, APP_KEY, and DB passwords and scrub _____env.zip and database/event_management.sql from Git history",
+        "Run php artisan migrate and set SESSION_ENCRYPT=true, SESSION_SECURE_COOKIE=true, and FIT_SMS_API_TOKEN in production .env"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "C10",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "A public bilingual (English & Sinhala) Schedule V Privacy Notice is live at /privacy-policy and linked from the login screen, customer create/edit forms, and quotation printouts. Remains partial until the DPO/privacy contact and hosting country placeholders are filled in.",
+      "evidence": ["resources/views/privacy-policy.blade.php:1-155", "routes/web.php:26", "resources/views/auth/login.blade.php:449-453", "resources/views/quotations/print.blade.php:498"],
+      "fix": ["Replace the DPO contact and hosting country placeholders in resources/views/privacy-policy.blade.php"],
+      "effort": "S"
+    },
+    {
+      "id": "C11",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Governance documentation pack created under docs/privacy/ and failed-login audit logging fixed for username logins. Remains partial until management formally adopts the programme and maintains staff training records.",
+      "evidence": ["docs/privacy/data-inventory.md:1-18", "app/Providers/AppServiceProvider.php:36-38"],
+      "fix": ["Review, sign off, and maintain staff training records under the Data Protection Management Programme"],
+      "effort": "S"
+    },
+    {
+      "id": "C12",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Admin-only PDPA s.13 JSON export endpoint (GET /admin/customers/{customer}/export-data) and UI button on customers.show are implemented. Remains partial until migrations are run and end-to-end download is verified on staging.",
+      "evidence": ["app/Http/Controllers/PrivacyRightsController.php:20-76", "resources/views/customers/show.blade.php:66-69"],
+      "fix": ["Verify JSON export download after running migrations on staging"],
+      "effort": "S"
+    },
+    {
+      "id": "C13",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "sms_opt_out and processing_restricted flags are added to Customer and enforced in FitSmsService::send() before calling FitSMS, with UI toggles on customers.edit. Remains partial until migrations are run.",
+      "evidence": ["app/Services/FitSmsService.php:85-103", "resources/views/customers/edit.blade.php:136-152"],
+      "fix": ["Run php artisan migrate so sms_opt_out and processing_restricted columns exist in DB"],
+      "effort": "S"
+    },
+    {
+      "id": "C14",
+      "status": "pass",
+      "finding": "Staff can rectify customer profiles and Admin can rectify user profiles; AuditLogger no longer duplicates unredacted customer PII into historical JSON snapshots.",
+      "evidence": ["app/Http/Controllers/CustomerController.php:139-203", "app/Services/AuditLogger.php:12-29"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C15",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Admin-only irreversible customer anonymisation endpoint (POST /admin/customers/{customer}/erase) scrubs customer PII, sms_logs, and audit_logs while preserving accounting totals. Remains partial until migrations are run and hosting backup expiry is documented.",
+      "evidence": ["app/Http/Controllers/PrivacyRightsController.php:81-139", "resources/views/customers/show.blade.php:70-77"],
+      "fix": ["Run php artisan migrate and document hosting backup expiry timeline"],
+      "effort": "S"
+    },
+    {
+      "id": "C16",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "DataSubjectRequest model, migration, Admin endpoints (with automatic 21-working-day due date and s.17(2) refusal logging), and SOP (docs/privacy/rights-procedure.md) are implemented. Remains partial until migrations are run and staff adopt the SOP.",
+      "evidence": ["app/Models/DataSubjectRequest.php:35-51", "app/Http/Controllers/PrivacyRightsController.php:144-205", "docs/privacy/rights-procedure.md:1-30"],
+      "fix": ["Run php artisan migrate and adopt the DSR response templates with Authority appeal instructions"],
+      "effort": "S"
+    },
+    {
+      "id": "C17",
+      "status": "na",
+      "finding": "Not applicable: no solely automated decision-making or profiling with irreversible and continuous legal effects.",
+      "evidence": ["resources/views/event-sub-categories/create.blade.php:838-840"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C18",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "DPO assessment guide created in docs/privacy/dpo-and-dpia.md. Remains partial until the organisation confirms prescribed thresholds, appoints/publishes a DPO or privacy contact, and notifies the Authority if required.",
+      "evidence": ["docs/privacy/dpo-and-dpia.md:1-16"],
+      "fix": ["Designate and publish DPO / privacy contact details in /privacy-policy"],
+      "effort": "S"
+    },
+    {
+      "id": "C19",
+      "status": "partial",
+      "severity": "high",
+      "finding": "Vendor register and mandatory ss.21-22 contract clauses documented in docs/privacy/vendor-register.md. Remains partial until written DPAs are signed with FitSMS and the hosting provider, and third-party CDN assets are self-hosted via Vite.",
+      "evidence": ["docs/privacy/vendor-register.md:1-25"],
+      "fix": ["Execute written DPAs with FitSMS and shared hosting provider; bundle CDN CSS/JS/fonts locally via Vite"],
+      "effort": "M"
+    },
+    {
+      "id": "C20",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Incident response runbook and breach register created in docs/privacy/breach-runbook.md (logging BR-2026-001 for the discovered exposed secrets). Remains partial until an incident owner is named and current s.23 Authority notification rules are confirmed.",
+      "evidence": ["docs/privacy/breach-runbook.md:1-31"],
+      "fix": ["Assign named incident owner and confirm current Authority s.23 notification timelines/form"],
+      "effort": "S"
+    },
+    {
+      "id": "C21",
+      "status": "pass",
+      "finding": "No current s.24(1)(a)-(b) high-risk profiling/monitoring exists, and a DPIA screening checklist is now in place in docs/privacy/dpo-and-dpia.md for future features.",
+      "evidence": ["docs/privacy/dpo-and-dpia.md:18-32"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C22",
+      "status": "partial",
+      "severity": "high",
+      "finding": "Cross-border flows are inventoried in docs/privacy/vendor-register.md. Remains partial until hosting/backup country is confirmed (with s.26 safeguard if outside Sri Lanka) and external CDN assets are self-hosted via Vite.",
+      "evidence": ["docs/privacy/vendor-register.md:1-15", "resources/views/layouts/app.blade.php:12-23"],
+      "fix": ["Confirm hosting/backup region and s.26 safeguard; self-host Bootstrap, jQuery, Select2, Chart.js, FullCalendar, and fonts via Vite"],
+      "effort": "M"
+    },
+    {
+      "id": "C23",
+      "status": "pass",
+      "finding": "FitSmsService now enforces active recorded marketing_sms consent before sending promotional/marketing SMS and honours sms_opt_out suppression for all SMS types.",
+      "evidence": ["app/Services/FitSmsService.php:85-123"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C24",
+      "status": "pass",
+      "finding": "CustomerController enforces dob >= 16 years old (before_or_equal:-16 years) and customer forms warn staff not to record under-16 personal details in notes.",
+      "evidence": ["app/Http/Controllers/CustomerController.php:78", "resources/views/customers/create.blade.php:103"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C25",
+      "status": "na",
+      "finding": "Not applicable: internal event management and accounting system, not an external identity-management provider.",
+      "evidence": ["routes/web.php:26-160"],
+      "fix": [],
+      "effort": "S"
+    },
+    {
+      "id": "C26",
+      "status": "partial",
+      "severity": "medium",
+      "finding": "Authority cooperation SOP and refusal-reason register are created in docs/privacy/rights-procedure.md and data_subject_requests. Remains partial until a named regulator liaison is designated.",
+      "evidence": ["docs/privacy/rights-procedure.md:22-30"],
+      "fix": ["Designate a named regulator liaison in docs/privacy/rights-procedure.md"],
+      "effort": "S"
+    }
+  ],
+  "inventory": [
+    {
+      "data": "Customer identity (name, optional encrypted NIC + HMAC hash, optional 16+ DOB, company name)",
+      "where": "app/Models/Customer.php:35-72",
+      "category": "identity",
+      "special": false,
+      "purpose": "Customer registration, event booking, invoicing",
+      "third_parties": "FitSMS (customer name in SMS when consented), shared hosting provider"
+    },
+    {
+      "data": "Customer contact & consent records (phone, email, address, append-only consents, opt-out flags)",
+      "where": "database/migrations/2026_12_27_000002_create_customer_consents_table.php:11-26",
+      "category": "contact / consent",
+      "special": false,
+      "purpose": "Event coordination, billing, consented SMS alerts, Schedule III proof",
+      "third_parties": "FitSMS (app.fitsms.lk), shared hosting provider"
+    },
+    {
+      "data": "Financial & cheque records (orders, payments, cheques, company banks)",
+      "where": "database/migrations/2026_10_23_000001_create_cheques_table.php:18-38",
+      "category": "financial",
+      "special": false,
+      "purpose": "Billing, receipts, cheque tracking, statutory accounting",
+      "third_parties": "FitSMS (summary amounts), shared hosting provider"
+    },
+    {
+      "data": "Staff accounts, sessions & redacted audit logs",
+      "where": "app/Services/AuditLogger.php:12-29",
+      "category": "identity / online-id",
+      "special": false,
+      "purpose": "Authentication, RBAC, security monitoring",
+      "third_parties": "Shared hosting provider; external CDNs (planned for self-hosting)"
+    },
+    {
+      "data": "Data Subject Requests register (s.17/s.19)",
+      "where": "database/migrations/2026_12_27_000003_create_data_subject_requests_table.php:11-28",
+      "category": "rights / governance",
+      "special": false,
+      "purpose": "21-working-day DSR tracking and s.17(3) refusal log",
+      "third_parties": "Data Protection Authority (only on appeal/request)"
+    }
+  ],
+  "coverage": {
+    "files_scanned": 258,
+    "flows_traced": 9,
+    "notes": "Re-evaluated all 26 PDPA criteria after implementing code and documentation fixes on branch pdpa-fixes. Verified PHP syntax on all modified/created files and passed 5 unit assertions covering 21-working-day calculation, AuditLogger PII redaction, FitSMS phone formatting, empty NIC hashing, and removal of hardcoded API token.",
+    "not_covered": "Live MySQL migration execution (MySQL service is stopped locally), full browser E2E testing, production hosting/TLS config, credential rotation, Git history scrubbing, and signed vendor DPAs."
+  },
+  "organisational": [
+    "Rotate the previously exposed FitSMS API token, APP_KEY, and DB passwords, and scrub _____env.zip and database/event_management.sql from Git history (C09)",
+    "Run php artisan migrate on staging/production and set FIT_SMS_API_TOKEN, SESSION_ENCRYPT=true, SESSION_SECURE_COOKIE=true, and LOG_STACK=daily in production .env (C03, C08, C09, C13, C15, C16)",
+    "Fill in DPO/privacy contact and hosting country placeholders in resources/views/privacy-policy.blade.php and docs/privacy/ (C10, C18, C22, C26)",
+    "Sign written Data Processing Agreements (ss.21-22) with FitSMS and your shared hosting provider (C19)",
+    "Self-host Bootstrap, jQuery, Select2, Chart.js, FullCalendar, and fonts via Vite to remove third-party CDN calls (C19, C22)"
+  ],
+  "verify": [
+    "Current commencement dates gazetted under s.1(3)-(5) and any amendments to PDPA No. 9 of 2022",
+    "Authority breach-notification rules (s.23: timing, thresholds, form)",
+    "Ministerial DPO threshold and qualification regulations (s.20)",
+    "Ministerial adequacy decisions and Authority cross-border transfer instruments (s.26)",
+    "Authority rules on rights request forms, refusal criteria, fees (ss.17, 52), DPIA triggers (s.24), and solicited-message codes (s.27)"
+  ]
+}
