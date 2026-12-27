@@ -22,6 +22,9 @@ use App\Http\Controllers\BankController;
 use App\Http\Controllers\ChequeController;
 use App\Http\Controllers\ExpenseCategoryController;
 
+// Public Privacy Notice (PDPA s.11 & Schedule V — English & Sinhala)
+Route::view('privacy-policy', 'privacy-policy')->name('privacy.policy');
+
 // Guest Auth Routes
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'showLoginForm'])->name('login');
