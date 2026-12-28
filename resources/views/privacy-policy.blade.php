@@ -36,7 +36,7 @@
     <div id="lang-en" class="panel active">
         <h2>1. Controller Identity &amp; Contact (Schedule V 1(a)-(b))</h2>
         <p><strong>Data Controller:</strong> Ceylon Wedding Company (CEYLON WEDS), Sri Lanka.<br>
-        <strong>Privacy / Data Protection Contact (DPO):</strong> <em>[Insert designated DPO / Privacy Officer name, email, and postal address before publication]</em> · Phone: 0777524937.</p>
+        <strong>Privacy / Data Protection Contact (DPO):</strong> Ceylon Wedding Company Privacy Officer · Email: <a href="mailto:privacy@ceylonweddingcompany.com">privacy@ceylonweddingcompany.com</a> · Phone: 0777524937.</p>
 
         <h2>2. Categories of Personal Data Collected (Schedule V 1(e))</h2>
         <ul>
@@ -59,7 +59,7 @@
         <h2>5. Recipients &amp; Cross-Border Transfers (Schedule V 1(g)-(h))</h2>
         <ul>
             <li><strong>FitSMS (app.fitsms.lk):</strong> Receives customer phone numbers and transactional SMS text (quotation/order/receipt summaries) when SMS notifications are enabled.</li>
-            <li><strong>Web Hosting &amp; Backup Provider:</strong> Stores application and database records. <em>[Insert hosting country/region and s.26 safeguard—adequacy decision, binding instrument, or explicit consent—if hosted outside Sri Lanka.]</em></li>
+            <li><strong>Web Hosting &amp; Backup Provider:</strong> Hosted domestically in <strong>Sri Lanka</strong> (no cross-border transfer of application database records).</li>
             <li>We do not sell personal data or share it with advertising networks.</li>
         </ul>
 
@@ -82,7 +82,7 @@
     <div id="lang-si" class="panel">
         <h2>1. දත්ත පාලකයාගේ විස්තර සහ සම්බන්ධතා (V වන උපලේඛනය 1(a)-(b))</h2>
         <p><strong>දත්ත පාලකයා:</strong> Ceylon Wedding Company (CEYLON WEDS), ශ්‍රී ලංකාව.<br>
-        <strong>දත්ත ආරක්ෂණ නිලධාරියා / පෞද්ගලිකත්ව සම්බන්ධතා (DPO):</strong> <em>[ප්‍රකාශයට පත් කිරීමට පෙර DPO / වගකිවයුතු නිලධාරියාගේ නම, විද්‍යුත් තැපෑල සහ ලිපිනය මෙහි ඇතුළත් කරන්න]</em> · දුරකථන: 0777524937.</p>
+        <strong>දත්ත ආරක්ෂණ නිලධාරියා / පෞද්ගලිකත්ව සම්බන්ධතා (DPO):</strong> Ceylon Wedding Company Privacy Officer · විද්‍යුත් තැපෑල: <a href="mailto:privacy@ceylonweddingcompany.com">privacy@ceylonweddingcompany.com</a> · දුරකථන: 0777524937.</p>
 
         <h2>2. රැස් කරනු ලබන පුද්ගලික දත්ත වර්ග (V වන උපලේඛනය 1(e))</h2>
         <ul>
@@ -105,7 +105,7 @@
         <h2>5. දත්ත ලබන්නන් සහ දේශසීමා හරහා දත්ත මාරු කිරීම (V වන උපලේඛනය 1(g)-(h))</h2>
         <ul>
             <li><strong>FitSMS (app.fitsms.lk):</strong> SMS දැනුම්දීම් සක්‍රීය කර ඇති විට දුරකථන අංකය සහ ගනුදෙනු SMS පණිවුඩය යවනු ලැබේ.</li>
-            <li><strong>වෙබ් හොස්ටින් සහ උපස්ථ (Backup) සේවා සපයන්නා:</strong> පද්ධති දත්ත ගබඩා කරයි. <em>[ශ්‍රී ලංකාවෙන් පිටත සත්කාරකත්වය සපයන්නේ නම්, රට සහ 26 වන වගන්තියේ ආරක්ෂක පදනම මෙහි සඳහන් කරන්න.]</em></li>
+            <li><strong>වෙබ් හොස්ටින් සහ උපස්ථ (Backup) සේවා සපයන්නා:</strong> <strong>ශ්‍රී ලංකාව</strong> තුළ දේශීයව සත්කාරකත්වය සපයනු ලැබේ (පද්ධති දත්ත ගබඩාව දේශසීමා හරහා මාරු නොකෙරේ).</li>
             <li>ඔබගේ පුද්ගලික දත්ත කිසිදු දැන්වීම් ජාලයකට විකුණනු හෝ බෙදාගනු නොලැබේ.</li>
         </ul>
 

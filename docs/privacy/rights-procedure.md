@@ -19,6 +19,6 @@
 - Every written response (grant, partial grant, or refusal) must inform the data subject of their **right to appeal to the Data Protection Authority of Sri Lanka** under s.19.
 
 ## 4. Cooperation with the Authority (ss.17(3), 25, 32, 35, 38)
-- **Regulator Liaison:** `[Insert Name / DPO]`
+- **Regulator Liaison:** Ceylon Wedding Company Privacy Officer (`privacy@ceylonweddingcompany.com` / `0777524937`)
 - Maintain ready access to: `docs/privacy/data-inventory.md`, `data_subject_requests` refusal log, `audit_logs`, and `docs/privacy/breach-runbook.md`.
 - Written directives from the Authority under s.35 bind from the date of communication; escalate immediately to management to comply within the prescribed period (non-compliance carries penalties up to **Rs. 10 million** per non-compliance under s.38).

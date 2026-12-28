@@ -5,8 +5,8 @@
 > **Important:** The PDPA does not state a fixed hour deadline in the Act text; notification circumstances, timing, and form are set by **Authority rules under s.23(2)**. Confirm the latest gazetted rules before a breach occurs.
 
 ## 1. Incident Owner
-- **Primary Owner:** `[Insert Name / DPO / Admin]` · Phone: `[Insert]` · Email: `[Insert]`
-- **Technical Escalation:** `[Insert Developer / Hosting Support Contact]`
+- **Primary Owner:** Ceylon Wedding Company Privacy Officer · Phone: `0777524937` · Email: `privacy@ceylonweddingcompany.com`
+- **Technical Escalation:** System Administrator / Hosting Support Contact
 
 ## 2. Response Workflow
 1. **Detect & Log (Hour 0):** Identify unauthorised access, credential leak, accidental disclosure, or data loss (review `audit_logs`, `storage/logs/laravel.log`, hosting access logs).
