@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Customer;
+use App\Models\CustomerConsent;
 use App\Models\DataSubjectRequest;
 use App\Models\SmsLog;
+use App\Models\User;
 use App\Services\AuditLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -136,12 +138,103 @@ class PrivacyRightsController extends Controller
     }
 
     /**
+     * PDPA s.13 Right of Access (Staff): Export all personal data held for a staff user as JSON.
+     */
+    public function exportUserData(User $user)
+    {
+        $auditLogs = AuditLog::where('user_id', $user->id)
+            ->latest('id')
+            ->limit(200)
+            ->get(['id', 'action', 'module', 'record_id', 'description', 'ip_address', 'created_at']);
+
+        $payload = [
+            'exported_at' => now()->toIso8601String(),
+            'law' => 'Personal Data Protection Act, No. 9 of 2022 (Sri Lanka) - Section 13 Staff Access Export',
+            'privacy_notice_url' => route('privacy.policy'),
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'is_active' => $user->is_active,
+                'created_at' => $user->created_at?->toIso8601String(),
+            ],
+            'recent_audit_logs' => $auditLogs,
+        ];
+
+        AuditLogger::log(
+            'pdpa_access_export',
+            'User',
+            "User #{$user->id}",
+            "Exported personal data bundle for staff user #{$user->id} under PDPA s.13",
+            $user->id
+        );
+
+        $filename = "pdpa-export-user-{$user->id}-" . now()->format('Ymd') . '.json';
+
+        return response()->json($payload, 200, [
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * PDPA s.14 Withdrawal of Consent: One-click opt-out of all SMS and append withdrawal proof.
+     */
+    public function withdrawCustomerConsent(Request $request, Customer $customer)
+    {
+        $customer->update([
+            'sms_opt_out' => true,
+            'sms_opt_out_at' => now(),
+        ]);
+
+        foreach (['transactional_sms', 'marketing_sms'] as $purpose) {
+            CustomerConsent::create([
+                'customer_id' => $customer->id,
+                'purpose' => $purpose,
+                'granted' => false,
+                'policy_version' => CustomerConsent::POLICY_VERSION,
+                'channel' => 'admin_withdrawal',
+                'recorded_by' => Auth::id(),
+                'ip_address' => $request->ip(),
+                'notes' => 'Consent withdrawn under PDPA s.14',
+            ]);
+        }
+
+        AuditLogger::log(
+            'pdpa_consent_withdrawn',
+            'Customer',
+            "Customer #{$customer->id}",
+            "Recorded PDPA s.14 SMS consent withdrawal for customer #{$customer->id}",
+            $customer->id
+        );
+
+        return redirect()->route('customers.show', $customer)->with('success', 'Customer SMS consent withdrawn and opt-out activated under PDPA s.14.');
+    }
+
+    /**
      * PDPA s.17 & s.19: List Data Subject Requests (21-working-day SLA register).
      */
-    public function indexDsr()
+    public function indexDsr(Request $request)
     {
         $requests = DataSubjectRequest::with('customer')->latest('id')->paginate(25);
-        return response()->json($requests);
+
+        if ($request->expectsJson()) {
+            return response()->json($requests);
+        }
+
+        $today = Carbon::today();
+        $stats = [
+            'total' => DataSubjectRequest::count(),
+            'open' => DataSubjectRequest::whereIn('status', ['received', 'in_progress'])->count(),
+            'overdue' => DataSubjectRequest::whereIn('status', ['received', 'in_progress'])->whereDate('due_date', '<', $today)->count(),
+            'granted' => DataSubjectRequest::where('status', 'granted')->count(),
+            'refused' => DataSubjectRequest::where('status', 'refused')->count(),
+        ];
+        $customers = Customer::orderBy('name')->get(['id', 'name', 'phone']);
+
+        return view('privacy.dsr_index', compact('requests', 'stats', 'customers'));
     }
 
     /**
@@ -169,7 +262,11 @@ class PrivacyRightsController extends Controller
 
         AuditLogger::log('dsr_created', 'PDPA', "DSR #{$dsr->id}", "Logged {$dsr->request_type} request (due {$dsr->due_date->toDateString()})", $dsr->id);
 
-        return response()->json(['success' => true, 'dsr' => $dsr], 201);
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'dsr' => $dsr], 201);
+        }
+
+        return redirect()->route('admin.dsr.index')->with('success', "DSR #{$dsr->id} logged. Statutory 21-working-day deadline: {$dsr->due_date->format('M d, Y')}.");
     }
 
     /**
@@ -204,6 +301,10 @@ class PrivacyRightsController extends Controller
 
         AuditLogger::log('dsr_updated', 'PDPA', "DSR #{$dsr->id}", "Updated DSR #{$dsr->id} status to {$dsr->status}", $dsr->id);
 
-        return response()->json(['success' => true, 'dsr' => $dsr->fresh()]);
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'dsr' => $dsr->fresh()]);
+        }
+
+        return redirect()->route('admin.dsr.index')->with('success', "DSR #{$dsr->id} updated to '{$dsr->status}'.");
     }
 }

@@ -29,6 +29,15 @@
                                 <span style="width: 6px; height: 6px; border-radius: 50%; background: #ef4444; display: inline-block; margin-right: 4px;"></span> Deactivated
                             </span>
                         @endif
+                        @if($customer->sms_opt_out)
+                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1" style="font-size: 11px;">SMS Opted Out (s.14)</span>
+                        @endif
+                        @if($customer->processing_restricted)
+                            <span class="badge bg-warning text-dark px-2 py-1" style="font-size: 11px;">Processing Restricted (s.14)</span>
+                        @endif
+                        @if($customer->erased_at)
+                            <span class="badge bg-dark text-white px-2 py-1" style="font-size: 11px;">PII Erased (s.16)</span>
+                        @endif
                     </div>
                     <div class="text-muted small">
                         <i class="bi bi-calendar3 me-1"></i> Customer since {{ $customer->created_at?->format('M d, Y') ?? 'N/A' }} 
@@ -68,6 +77,15 @@
                     <a href="{{ route('admin.customers.export-data', $customer) }}" class="btn btn-sm btn-outline-dark" title="PDPA s.13 Right of Access Export">
                         <i class="bi bi-download me-1"></i> Export Data (PDPA)
                     </a>
+                    @if(!$customer->sms_opt_out && !$customer->erased_at)
+                        <form method="POST" action="{{ route('admin.customers.withdraw-consent', $customer) }}" class="d-inline m-0 p-0"
+                            onsubmit="return confirm('Record PDPA s.14 consent withdrawal and stop all SMS to this customer?');">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="PDPA s.14 Withdraw SMS Consent">
+                                <i class="bi bi-bell-slash me-1"></i> Opt-Out SMS (s.14)
+                            </button>
+                        </form>
+                    @endif
                     @if(!$customer->erased_at)
                         <form method="POST" action="{{ route('admin.customers.erase', $customer) }}" class="d-inline m-0 p-0"
                             onsubmit="return confirm('PDPA s.16 ERASURE: This will permanently anonymise this customer\'s personal data (name, NIC, phone, email, address) and scrub SMS/audit logs while keeping invoice totals. Continue?');">

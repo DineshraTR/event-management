@@ -1977,7 +1977,7 @@
 
             <!-- 5. Settings (Dropdown) -->
             @php
-                $isSettingsActive = request()->routeIs('banks.*') || request()->routeIs('event-categories.*') || request()->routeIs('event-sub-categories.*') || request()->routeIs('expense-categories.*') || request()->routeIs('services.*') || request()->routeIs('users.*') || request()->routeIs('audit-logs.*');
+                $isSettingsActive = request()->routeIs('banks.*') || request()->routeIs('event-categories.*') || request()->routeIs('event-sub-categories.*') || request()->routeIs('expense-categories.*') || request()->routeIs('services.*') || request()->routeIs('users.*') || request()->routeIs('audit-logs.*') || request()->routeIs('admin.dsr.*');
             @endphp
             <div class="sidebar-dropdown">
                 <a href="#menuSettings" 
@@ -2020,6 +2020,10 @@
                         <a href="{{ route('users.index') }}" class="sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
                             <i class="bi bi-person-gear"></i>
                             <span>Users & Roles</span>
+                        </a>
+                        <a href="{{ route('admin.dsr.index') }}" class="sidebar-link {{ request()->routeIs('admin.dsr.*') ? 'active' : '' }}">
+                            <i class="bi bi-file-earmark-lock2"></i>
+                            <span>PDPA Requests (DSR)</span>
                         </a>
                         @endif
                     </div>

@@ -113,8 +113,20 @@ class UserController extends Controller
             return redirect()->route('users.index')->with('error', 'You cannot delete your own logged-in account.');
         }
 
+        $userId = $user->id;
+        // Terminate active sessions and scrub staff PII from audit_logs per PDPA s.16
+        try {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $userId)->delete();
+        } catch (\Throwable $e) {
+            // Ignore if session driver is not database
+        }
+        \App\Models\AuditLog::where('user_id', $userId)->update([
+            'user_name' => "Erased User #{$userId}",
+            'user_email' => null,
+        ]);
+
         $user->delete();
 
-        return redirect()->route('users.index')->with('success', 'User deleted successfully.');
+        return redirect()->route('users.index')->with('success', 'User deleted and audit log PII anonymised.');
     }
 }

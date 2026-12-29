@@ -116,6 +116,9 @@
                         <td class="text-muted" style="font-size: 12px;">{{ $user->created_at?->format('M d, Y') }}</td>
                         <td class="text-end pe-4 text-nowrap">
                             <div class="action-btns-wrapper justify-content-end">
+                                <a href="{{ route('admin.users.export-data', $user) }}" class="btn-action" title="PDPA s.13 Access Export">
+                                    <i class="bi bi-download"></i> <span>Export</span>
+                                </a>
                                 <a href="{{ route('users.edit', $user) }}" class="btn-action btn-action-edit" title="Edit User">
                                     <i class="bi bi-pencil"></i> <span>Edit</span>
                                 </a>
