@@ -69,6 +69,81 @@ Route::middleware('auth')->group(function () {
             }
             return '<h2>Clear Cache Status</h2><pre>' . e(implode("\n", $outputs)) . '</pre>';
         })->name('admin.clear-cache');
+
+        // Run Pending Database Migrations (Admin Only — for shared hosting without SSH)
+        Route::get('/admin/run-migrations', function () {
+            try {
+                Artisan::call('migrate', ['--force' => true]);
+                $migrateOutput = trim(Artisan::output()) ?: 'Migrations completed.';
+
+                foreach (['config:clear', 'route:clear', 'view:clear'] as $cmd) {
+                    Artisan::call($cmd);
+                }
+
+                \App\Services\AuditLogger::log('migrations_run', 'System', 'Database Migrations', 'Executed pending database migrations via admin route');
+
+                return '<h2>Migration Status</h2><pre>' . e($migrateOutput) . '</pre>'
+                    . '<p>Next step: <a href="' . e(route('admin.encrypt-existing-nics')) . '">Encrypt existing plaintext customer NICs</a></p>';
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('Admin run-migrations failed: ' . $e->getMessage());
+                return response('<h2>Migration Failed</h2><p>Check <code>storage/logs/</code> for details.</p>', 500);
+            }
+        })->name('admin.run-migrations');
+
+        // Backfill Encryption & Blind Index for Legacy Plaintext Customer NICs (Admin Only, Idempotent)
+        Route::get('/admin/encrypt-existing-nics', function () {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('customers', 'nic_hash')) {
+                return response(
+                    '<h2>Migration Required First</h2><p>Column <code>customers.nic_hash</code> does not exist yet. '
+                    . 'Run <a href="' . e(route('admin.run-migrations')) . '">/admin/run-migrations</a> first.</p>',
+                    400
+                );
+            }
+
+            $encrypted = 0;
+            $alreadyEncrypted = 0;
+            $hashesBackfilled = 0;
+
+            \Illuminate\Support\Facades\DB::table('customers')
+                ->whereNotNull('nic')
+                ->where('nic', '!=', '')
+                ->orderBy('id')
+                ->chunk(100, function ($rows) use (&$encrypted, &$alreadyEncrypted, &$hashesBackfilled) {
+                    foreach ($rows as $row) {
+                        try {
+                            $plain = \Illuminate\Support\Facades\Crypt::decryptString($row->nic);
+                            $alreadyEncrypted++;
+
+                            if (empty($row->nic_hash)) {
+                                \Illuminate\Support\Facades\DB::table('customers')
+                                    ->where('id', $row->id)
+                                    ->update(['nic_hash' => \App\Models\Customer::hashNic($plain)]);
+                                $hashesBackfilled++;
+                            }
+                        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                            $trimmed = trim((string) $row->nic);
+                            \Illuminate\Support\Facades\DB::table('customers')
+                                ->where('id', $row->id)
+                                ->update([
+                                    'nic' => \Illuminate\Support\Facades\Crypt::encryptString($trimmed),
+                                    'nic_hash' => \App\Models\Customer::hashNic($trimmed),
+                                ]);
+                            $encrypted++;
+                        }
+                    }
+                });
+
+            \App\Services\AuditLogger::log(
+                'pdpa_nic_backfill',
+                'System',
+                'Customer NIC Encryption',
+                "NIC encryption backfill completed: {$encrypted} encrypted, {$alreadyEncrypted} already encrypted, {$hashesBackfilled} hashes backfilled"
+            );
+
+            return '<h2>Customer NIC Encryption Backfill Complete</h2>'
+                . '<pre>' . e("Newly encrypted: {$encrypted}\nAlready encrypted: {$alreadyEncrypted}\nHashes backfilled: {$hashesBackfilled}") . '</pre>'
+                . '<p>Safe to re-run (idempotent). No plaintext NICs were logged or displayed.</p>';
+        })->name('admin.encrypt-existing-nics');
     });
 
     // Masters / Settings
